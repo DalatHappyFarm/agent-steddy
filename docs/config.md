@@ -27,17 +27,19 @@ Unknown keys are kept and are not an error.
 | `agents.writeFences` | `{}` | `scripts/guard_write.py` |
 | `guards.disable` | `[]` | `scripts/guard_bash.py` |
 | `handback.agents` | `[]` | `scripts/stop_check.py` |
-| `handback.required` | a status, a verification level and a retro line | `scripts/stop_check.py` |
+| `handback.required` | `[]` | `scripts/stop_check.py` |
 | `resources.ports` | `[]` | `scripts/stop_check.py` |
 | `resources.hint` | `""` | `scripts/stop_check.py` |
 | `commands.deny` | `[]` | `scripts/guard_bash.py` |
 | `commands.askFromSubagent` | `[]` | `scripts/guard_bash.py` |
 | `commands.alwaysAsk` | `[]` | `scripts/guard_bash.py` |
 | `resume.folder` | `null` | `scripts/resume.py`, `scripts/session_start.py`, `scripts/record.py` |
-| `reminder.enabled` | `true` | `scripts/gate_reminder.py` |
-| `reminder.text` | the seven gates | `scripts/gate_reminder.py` |
+| `guided.agents` | `["*"]` | `scripts/subagent_start.py` |
+| `meter.enabled` | `true` | `scripts/gate_reminder.py`, `scripts/meter.py`, `scripts/session_start.py` |
+| `reminder.enabled` | `false` | `scripts/gate_reminder.py` |
+| `reminder.text` | the seven gates | `scripts/gate_reminder.py`, `scripts/subagent_start.py` |
 | `nudges.premise` | `true` | `scripts/tool_timing.py` |
-| `recall.prompt` | `true` | `scripts/gate_reminder.py` |
+| `recall.prompt` | `false` | `scripts/gate_reminder.py` |
 | `records.lessons` | `"docs/agents/lessons.md"` | `scripts/record.py`, `scripts/lessons.py`, `scripts/gate_reminder.py`, `scripts/evals.py` |
 | `records.metrics` | `"docs/agents/metrics.jsonl"` | `scripts/metrics.py` |
 | `records.decisions` | `"docs/agents/decisions.md"` | `scripts/record.py` |
@@ -61,10 +63,10 @@ Unknown keys are kept and are not an error.
 - `handback.agents` is a list of agent type patterns whose final message is checked when they stop.
   The default `[]` checks no agent, so a project opts in.
 - `handback.required` is a list of `{"id": "<name>", "pattern": "<regular expression>", "hint": "<text>"}` objects: what the final message of a checked agent must contain.
-  The default asks for a status (one of the words `PASS`, `ISSUES` and `BLOCKED`, whole and in capitals), a verification level (the text `verif` in any case, or `L0` to `L5`) and a retro line (the text `retro` in any case).
-  The templates end each agent file, and the brief, with a four line block (`Status`, `Verification`, `Resources` and `Retro`) that the agent copies to the top of its final message and fills in, and the orchestrator reads the status word first.
-  The words of those lines satisfy the default items, so a hand-back that fills the block in passes on the first try; a project that sets its own list keeps the block in step with it.
-  This default changed in 0.3.0: a project that opted in with `handback.agents` and left `handback.required` out now also needs the status word, and a project that sets its own `handback.required` list is not affected.
+  The default `[]` asks for nothing, so a checked agent is blocked only for a dev port it left listening (see [Ports left listening](#ports-left-listening)).
+  A project that wants a status, a verification level or a retro line in each hand-back lists them, for example `{"id": "status", "pattern": "\\b(?:PASS|ISSUES|BLOCKED)\\b", "hint": "a status: PASS, ISSUES or BLOCKED"}`, `{"id": "verification", "pattern": "(?i:verif)|\\bL[0-5]\\b", "hint": "the verification level used"}` and `{"id": "retro", "pattern": "(?i:retro)", "hint": "a one line retro (worked / exposed / rule)"}`.
+  The templates end each agent file, and the brief, with a four line block (`Status`, `Verification`, `Resources` and `Retro`) that the agent copies to the top of its final message and fills in; the words of those lines satisfy these three items, so a hand-back that fills the block in passes on the first try, and a project that sets its own list keeps the block in step with it.
+  Before 0.8.0 the default was those three items; a project that relied on it lists them now.
   A list in the config replaces the default list.
 - `resources.ports` is a list of the TCP ports that must not be listening when a checked subagent stops: an integer such as `5173`, or a string `"a-b"` for a range such as `"5173-5179"`.
   The default `[]` checks nothing.
@@ -79,11 +81,15 @@ Unknown keys are kept and are not an error.
 - `commands.alwaysAsk` is a list of `"<words>"` patterns; a matching command makes the owner confirm it, whoever runs it.
 - `resume.folder` is where the [resume notes](#resume-notes) live: `null` keeps them in the local state, a folder relative to the project root (for example `docs/agents/resume`) keeps them in the repo, where the project can commit them by path so that other machines see them.
   An absolute path, or one with `..`, is refused.
-- `reminder.enabled` turns the per-prompt reminder off when it is `false`; the task clock still starts.
-- `reminder.text` is the text added to the context of every prompt; the default lists the seven gates.
+- `guided.agents` is a list of agent type patterns whose subagents get `reminder.text` when they start; the default `["*"]` guides every type but the built-in read-only ones.
+  See [Guided subagents](#guided-subagents).
+- `meter.enabled` turns the [meter](#meter), on each prompt and after each turn that used tools, and the [session description](#session-description) off when it is `false`; the default is `true`.
+- `reminder.enabled` turns the per-prompt reminder of the main session on when it is `true`; the default is `false`, and the task clock starts either way.
+  It is the guided main session, see [Gate reminder](#gate-reminder); it does not decide what a subagent gets.
+- `reminder.text` is the text of the reminder, and the text that every guided subagent gets; the default lists the seven gates.
   An empty text adds nothing.
 - `nudges.premise` turns the [premise nudge](#premise-nudge) off when it is `false`; the command is still logged.
-- `recall.prompt` turns off the lessons that the [gate reminder](#gate-reminder) adds for the prompt when it is `false`; `agent-steddy lessons find` still works.
+- `recall.prompt` turns on the lessons that the [prompt hook](#gate-reminder) adds when it is `true`; the default is `false`, and `agent-steddy lessons find` works either way.
 - `records.*` are paths relative to the project root: the lessons file, the metrics file, the decisions file, the folder of the role cards, the walls file, the folder of the eval cases and the guard cases file.
   The command creates the file and its folder when it first writes to it; the role cards are never created, since `lessons promote` writes into a card that exists (copy `templates/roles/role-card.md` from the plugin).
 - `records.roles` is the folder of the role cards, one `<role>.md` for each role; `lessons promote --to <role>` writes into the card of that name, and `lessons check` reads every card of the folder.
@@ -180,6 +186,28 @@ One block lists the missing hand-back items and the busy ports together, and it 
 - The probe sees the machine, not the agent's own processes, so a port held by the orchestrator or by another agent counts too; the agent says in its hand-back that the port is not its own.
 - Without `lsof`, or when it fails or takes longer than the limit, the probe is skipped and the hand-back check runs alone.
 
+### Guided hand-back
+
+The templates end each agent file, and the brief, with a four line block (`Status`, `Verification`, `Resources` and `Retro`) that the agent copies to the top of its final message and fills in.
+The default `handback.required` is empty, so no code checks the words of it; the block is a frame that helps a weaker model.
+A project that wants the stop check to hold a guided subagent to the block lists these items; the words of the block satisfy them, so a hand-back that fills it in passes on the first try:
+
+```json
+{
+  "handback": {
+    "agents": ["acme-*"],
+    "required": [
+      { "id": "status", "pattern": "\\b(?:PASS|ISSUES|BLOCKED)\\b", "hint": "a status: PASS, ISSUES or BLOCKED" },
+      { "id": "verification", "pattern": "(?i:verif)|\\bL[0-5]\\b", "hint": "the verification level used" },
+      { "id": "retro", "pattern": "(?i:retro)", "hint": "a one line retro (worked / exposed / rule)" }
+    ]
+  }
+}
+```
+
+A project that also checks ports adds a fourth item for the resources line: `{ "id": "resources", "pattern": "(?i:resource|released|kept)", "hint": "a resources line (released or kept, and why)" }`.
+Before 0.8.0 the first three items were the default, so a project that relied on them lists them now.
+
 ## Secret output scan
 
 `scripts/secret_output_scan.py` runs after every Bash command: in `PostToolUse` when the command succeeded and in `PostToolUseFailure` when it failed.
@@ -247,7 +275,7 @@ A fix cycle is run, edit, run, and a command that keeps failing through it usual
 After the `fail` hook has logged a failure, it counts how many of the latest runs of that command failed in a row, this one included, and from the second one on it adds one line to what the agent reads:
 
 ```text
-This command failed <n> times in a row in this session. If the fixes between the runs rest on one premise, stop: write that premise as one sentence and test it before the next fix (gates skill, attack the premise).
+This command failed <n> times in a row in this session (gates skill: attack the premise).
 ```
 
 - The runs counted are those of the same normalized command (`cd x && make test` and `make test` are one command, as in the log) by the same session and the same agent: the same `session_id` and the same `agent_id`, or none in the main session.
@@ -267,7 +295,7 @@ So each hook speaks for itself: the nudge does not include the scan's note, the 
 ## Hooks live check
 
 Hooks load only when a Claude Code session starts.
-A plugin that was installed, enabled or updated inside a running session has no hooks in it, and the agent there still finds the `agent-steddy` command and works as if the guards, the gate reminder and the task clock were on.
+A plugin that was installed, enabled or updated inside a running session has no hooks in it, and the agent there still finds the `agent-steddy` command and works as if the guards, the meter and the task clock were on.
 An agent that learned the cache path of one version also keeps calling that copy after an update, while the hooks run another.
 So the command checks for both and says so.
 
@@ -291,7 +319,7 @@ Before it runs, a command of `agent-steddy` that has `CLAUDE_CODE_SESSION_ID` an
 With no marker, the session's hooks did not run:
 
 ```text
-agent-steddy: this plugin's hooks did not run in this session, so the guards, the gate reminder and the task clock are off. The plugin was installed, enabled or updated after the session started: start a new Claude Code session in this project.
+agent-steddy: this plugin's hooks did not run in this session, so the guards, the meter and the task clock are off. The plugin was installed, enabled or updated after the session started: start a new Claude Code session in this project.
 ```
 
 With a marker whose root is not the command's own (compared with links resolved), the hooks run another copy:
@@ -319,29 +347,122 @@ hooks live in this session: not checked (needs a Claude Code session, and a git 
 hooks live in this session: yes, version <version>, but this command is version <version> at <path>, not the copy at <path> that the hooks run; call `agent-steddy` by name, not through a cache path
 ```
 
+## Meter
+
+The meter gives the main session facts and no instructions.
+Two hooks add its line, and neither can block:
+
+- `scripts/gate_reminder.py` runs when a prompt is submitted (`UserPromptSubmit`), and it starts the task clock (see [Task clock](#task-clock)).
+- `scripts/turn_meter.py` runs on `PostToolBatch`, which Claude Code fires once after each model turn whose tool calls finished: one event for four parallel calls, one for each of four sequential turns.
+  Its output reaches the model, so the agent sees the numbers while it works, not only at the prompt.
+  It prints nothing for a subagent, whose input carries an `agent_id`; the meter is the facts of the main thread.
+  It does not touch the task clock and adds no learning loop line and no lessons: those stay with the prompt hook.
+
+With the defaults each prompt, and each turn that used tools, gets one line, the meter, and nothing else:
+
+```text
+agent-steddy meter: context <N>k tokens | task <name or auto> <N> min | bash this session: <n> runs, <f> failed | verify: <last run X min ago, passed|failed | not run in this session> | branch <b>, <k> uncommitted files
+```
+
+A part is left out when it is unknown, and a line with no part is not printed.
+`meter.enabled` set to `false` turns the line off in both hooks, and with it the [session description](#session-description).
+Each part has its own source, and the code is `scripts/meter.py`:
+
+- `context <N>k tokens` is the size of the main thread's context, in thousands of tokens, which the model cannot see by itself.
+  When the hook input has `context_window.context_window_size` the part shows the window too, as `context 48k / 1000k tokens`.
+  The hook reads the `transcript_path` of its input.
+  The newest entry of type `assistant` whose `isSidechain` is not true and that has a `message.usage` gives the number: `input_tokens` + `cache_read_input_tokens` + `cache_creation_input_tokens`.
+  An entry with no tokens (a synthetic one) is skipped.
+  The hook reads only the last `CONTEXT_TAIL` bytes of the file (1 MB) and parses only the lines that name a usage, and no message content is ever read out.
+  At the prompt the number is that of the last turn before it; at `PostToolBatch` the last assistant entry is the turn that has just run, so the number is current.
+  The part is left out on the first prompt of a session, when the file is missing, or when no entry in the tail has a usage.
+- `task <name or auto> <N> min` is the [task clock](#task-clock): the minutes since the pending task started.
+  The name shows for a task named with `metrics start`; the auto task of the prompt hook shows as `auto`.
+  The name is cut to 60 characters.
+- `bash this session: <n> runs, <f> failed` counts the rows of the [tool timing log](#tool-timing) with the `session_id` of the hook input and no `agent_id`, which are the commands of the main agent.
+  A subagent's commands are its own, and counting them would hide the retry loops of the main agent.
+  Without a `session_id` the part, and the verify part, are left out.
+  Only the last `TAIL` bytes of the log are read (256 KB, the constant of the premise nudge), so a very long session shows the count of the rows in that tail.
+- `verify: ...` shows only when `verifyCommand` is set.
+  It looks in the same rows, from any agent of the session, for the newest one whose command equals the verify command normalized as the log stores commands (a leading `cd <path> &&` dropped, relative paths, secrets redacted).
+  It says how many minutes ago that run ended and whether it passed or failed, or `not run in this session`.
+  `record finish` runs the verify command itself and not through the Bash tool, so only a run by a Bash call counts, and a call with other arguments, such as `--full`, is another command.
+- `branch <b>, <k> uncommitted files` comes from one `git status --porcelain -b` call with a limit of `GIT_SECONDS` = 2 seconds.
+  The count has one entry for each line of the status, so an untracked folder counts once, and a detached HEAD shows as `(detached)`.
+  Outside a git repo, and when git is slow or fails, the part is left out.
+
+The prompt hook prints these parts in this order, and nothing when all of them are empty; the turn hook prints only the meter line:
+
+1. `reminder.text`, only when `reminder.enabled` is on (see [Gate reminder](#gate-reminder)).
+2. The meter line, when `meter.enabled` is on.
+3. The learning loop line, once, when the reminder or the meter is on: when a rule of the lessons file is due for promotion, or broke after its promotion and has no eval case, it reads `Learning loop: <n> rule(s) seen twice and not promoted (<keys>); <n> rule(s) broken after promotion (<keys>); run agent-steddy lessons check.`, with only the parts that apply.
+   Each part names at most three keys, then `...`.
+   The line is left out when nothing is due or broken, and when the lessons file cannot be read.
+   A rule promoted to a [guard](#lessons-promote) is not broken, since the deny rule is its check.
+4. The rules that match the prompt, only when `recall.prompt` is on (see [Gate reminder](#gate-reminder)).
+
+The prompt hook does almost nothing else, since Claude Code discards the context of a `UserPromptSubmit` hook that reaches its timeout: it reads the config, the tail of two files, the names in the eval folder and runs one git command.
+The turn hook does the same without the eval folder and the lessons, and runs after every turn, so both read only the tails of their files.
+The same fail-open rules apply: a value of the wrong type is read as the default, a part that fails leaves only itself out, and any error leaves the prompt as it was.
+
+### Task clock
+
+The prompt hook starts the task clock that `agent-steddy metrics` reads, whether or not any part is on; the turn hook never does.
+When no task is pending, the time of the prompt becomes the start of an auto task named `auto <time>` in `pending-task.json` (see [Local state](#local-state)).
+`agent-steddy metrics start` names that task and keeps the prompt time as `prompt_start`; `metrics log` closes it and deletes the file.
+A pending task is never replaced, so a second prompt of the same task keeps the first start.
+The one exception is an auto task older than 12 hours, which was a prompt that never reached `metrics log`; the new prompt replaces it.
+A turn that Claude Code opens only to deliver a background task's notification also fires `UserPromptSubmit`, with a prompt that starts with `<task-notification>`; it gets the parts and starts no clock, so `prompt_minutes` keeps counting from a prompt someone typed.
+
+## Session description
+
+`scripts/session_start.py` runs on `SessionStart`, for every source (`startup`, `resume`, `clear`, `compact` and `fork`).
+When `meter.enabled` is on it adds a short description of the kit to the context, a few facts and no rule:
+
+```text
+The agent-steddy plugin is active in this project. Its hooks deny or ask about some commands, and say why. Each prompt, and each turn that used tools, brings an `agent-steddy meter:` line. It shows the context size, the task time, the Bash runs and failures, the last verify result, the branch and the uncommitted files. `agent-steddy record finish <branch>` runs `<verify command>` and merges the branch without pushing.
+```
+
+- The last sentence is there only when `verifyCommand` is set; a command longer than 100 characters is cut and ends with `...`.
+- The text names neither the gates skill nor the walls file: Claude Code already lists every skill to the model, and the walls come through `CLAUDE.md` (see the [README](../README.md#set-it-up-with-your-agent)).
+- The [resume pointer](#resume-notes) comes first, when the branch has a note.
+- It needs no git: a project that is not a repo still gets the description.
+- `meter.enabled` set to `false` leaves out the description and keeps the pointer.
+
+## Guided subagents
+
+`scripts/subagent_start.py` runs on `SubagentStart`, when a subagent starts.
+A weaker model (Sonnet, Haiku) does better with a frame, so the hook gives each guided subagent `reminder.text`, the seven gates by default, as context before its first prompt.
+The main session does not get that text: `reminder.enabled` is the switch of the main session only, and this hook ignores it.
+
+- A subagent is guided when its `agent_type` matches a pattern of `guided.agents` (an `fnmatch` pattern, `["*"]` by default; a plugin's agent is named `<plugin>:<name>`).
+  `[]` guides none.
+- The built-in read-only types are never guided, whatever the patterns say: `Explore`, `Plan`, `statusline-setup` and `claude-code-guide`.
+  They are the constant `BUILT_IN` in `scripts/subagent_start.py`.
+- An empty `reminder.text` adds nothing, and the text is cut to `LIMIT` = 10,000 characters, which is what Claude Code takes as context from one hook.
+- The hook cannot block a subagent, never blocks, and exits 0 whatever happens.
+- An agent file can also name the method itself with `skills: [agent-steddy:gates]` in its frontmatter, which Claude Code preloads; see the [templates](../templates/README.md#optional-frontmatter).
+
 ## Gate reminder
 
-`scripts/gate_reminder.py` runs when a prompt is submitted (`UserPromptSubmit`).
-It does four things, and none can block the prompt.
+The gate reminder is the guided main session: the gates in front of the agent on every prompt, for a main model that does better with a frame.
+It is off by default, since a strong main model decides the steps itself and gets the meter instead.
+Two keys turn it on:
 
-1. It adds `reminder.text` to the context of the prompt, so the gates stay in front of the agent in a long session.
-   The default text lists seven gates: intake, recall, shape, act, prove, record and deliver.
-   A project writes its own text, for example one that names its own gates document, or sets `reminder.enabled` to `false`.
-2. When a rule of the lessons file is due for promotion, or broke after its promotion and has no eval case, it adds one more line to the same context: `Learning loop: <n> rule(s) seen twice and not promoted (<keys>); <n> rule(s) broken after promotion (<keys>); run agent-steddy lessons check.`, with only the parts that apply.
-   Each part names at most three keys, then `...`, and the line is left out when nothing is due or broken, when the reminder is off or its text is empty, and when the lessons file cannot be read.
-   It is a plain read of the lessons file and the eval folder, and no git call.
-3. When `recall.prompt` is on, it adds the rules that match the prompt, whether or not the reminder is on: a line `Lessons that may apply to this prompt (agent-steddy lessons find; read the whole entry in the lessons file before you lean on one):`, then the lines of [lessons find](#lessons-find) for at most three rules.
-   A rule is added only when it shares two search terms or more with the prompt (one, for a prompt of a single term), so a short prompt such as `continue` adds nothing.
-   A turn that only delivers a background task's notification gets no lessons.
-4. It starts the task clock.
-   When no task is pending, the time of the prompt becomes the start of an auto task named `auto <time>` in `pending-task.json` (see [Local state](#local-state)).
-   `agent-steddy metrics start` names that task and keeps the prompt time as `prompt_start`; `metrics log` closes it and deletes the file.
-   A pending task is never replaced, so a second prompt of the same task keeps the first start.
-   The one exception is an auto task older than 12 hours, which was a prompt that never reached `metrics log`; the new prompt replaces it.
-   A turn that Claude Code opens only to deliver a background task's notification also fires `UserPromptSubmit`, with a prompt that starts with `<task-notification>`; it gets the reminder and starts no clock, so `prompt_minutes` keeps counting from a prompt someone typed.
+- `reminder.enabled` set to `true` adds `reminder.text` to the context of every prompt, first, before the meter line.
+  The default text lists seven gates: intake, recall, shape, act, prove, record and deliver.
+  A project writes its own text, for example one that names its own gates document; an empty text adds nothing.
+  The same text goes to the guided subagents (see [Guided subagents](#guided-subagents)), whatever this key says.
+- `recall.prompt` set to `true` adds the rules that match the prompt, last, whether or not the reminder is on: a line `Lessons that may apply to this prompt (agent-steddy lessons find; read the whole entry in the lessons file before you lean on one):`, then the lines of [lessons find](#lessons-find) for at most three rules.
+  A rule is added only when it shares two search terms or more with the prompt (one, for a prompt of a single term), so a short prompt such as `continue` adds nothing.
+  A turn that only delivers a background task's notification gets no lessons.
+  With the key off the agent pulls the same rules with `agent-steddy lessons find`, which the [lessons skill](../skills/lessons/SKILL.md) tells it to do.
 
-Claude Code discards the context of a `UserPromptSubmit` hook that reaches its timeout, so the hook does almost nothing: it reads the config, the lessons file, the names in the eval folder and one small file.
-The same fail-open rules apply: a value of the wrong type is read as the default and any error leaves the prompt as it was.
+A project that wants the guided main session sets both keys to `true`:
+
+```json
+{ "reminder": { "enabled": true }, "recall": { "prompt": true } }
+```
 
 ## Command line
 
@@ -401,7 +522,7 @@ A line of the metrics file has these fields: `date`, `task`, `type` (`new` for a
 There are two clocks, both in local time:
 
 - `minutes` runs from `start` to `log`, which is the work itself.
-  When `start` was never called it runs from the auto start that the [prompt hook](#gate-reminder) wrote, and `log` then needs `--task` to name the row.
+  When `start` was never called it runs from the auto start that the [prompt hook](#task-clock) wrote, and `log` then needs `--task` to name the row.
 - `prompt_minutes` runs from the prompt that began the work to `log`, so it includes the discussion before `start`.
   It starts at the auto start, which `start` keeps as `prompt_start`, and an auto start that only `log --task` names is still the prompt time.
   It is `null` when there was no auto start, as for a second task of the same prompt (`log` deletes the clock), and when the auto start is older than 12 hours: that was a prompt that never reached `log`, and it is not the prompt of the task being logged now.
@@ -417,7 +538,7 @@ A line that is not a JSON object with a `date` is skipped by the report.
 ### Named rows
 
 A row of the metrics file is named for what was done, so `metrics log` refuses a row that would carry the placeholder name.
-When the pending task still has its auto name (`auto <time>`, from the [prompt hook](#gate-reminder)) and `--task` is missing or empty, the command writes nothing, keeps the clock, exits 2 and says:
+When the pending task still has its auto name (`auto <time>`, from the [prompt hook](#task-clock)) and `--task` is missing or empty, the command writes nothing, keeps the clock, exits 2 and says:
 
 ```text
 agent-steddy: refused: the pending task is still named "auto <time>": pass --task "<what was done>" (or name it earlier with `agent-steddy metrics start "<task>"`); nothing was written and the clock is kept
@@ -563,9 +684,9 @@ The note has a fixed shape (the date is local time):
 - The note is written by `pause` and meant to be read by `resume`; a note edited by hand still prints, and one with no `HEAD:` line has no `Since the note` list.
 
 `scripts/session_start.py` runs on `SessionStart`, for every source (`startup`, `resume`, `clear`, `compact` and `fork`); `compact` is the one that matters most, since the context was just summarized.
-When the checked out branch has a note it adds one line to the context: `Resume note for <branch> from <date>: run agent-steddy resume before you start.`
-It prints nothing otherwise, and it calls git only when the note folder holds a note.
-It fails open: an error, a broken config, an unusable `resume.folder`, a detached HEAD and a project that is not a git repo all print nothing, and it exits 0 whatever happens.
+When the checked out branch has a note it adds one line to the context, before the [session description](#session-description): `Resume note for <branch> from <date>: run agent-steddy resume before you start.`
+It adds no pointer otherwise, and it calls git only when the note folder holds a note.
+It fails open: an error, a broken config, an unusable `resume.folder`, a detached HEAD and a project that is not a git repo give no pointer, and it exits 0 whatever happens.
 
 ## Learning loop
 
@@ -598,7 +719,7 @@ Each has an optional key right after `Rule`, a When line below it, a From line w
 - A rule of `none` (any case) needs no key and no When, and a key or When passed with it is ignored.
 - A line with no key, as in a file from before keys, still parses; `lessons check` lists it with a suggested key, and adding the key to the line by hand migrates it.
   A line with no When, as in a file from before 0.5.0, still parses too; `lessons check` lists the key, and adding the When line by hand migrates it.
-- The marker ` [promoted -> <path>]` is written by `lessons promote`; the path is relative to the project root.
+- The marker ` [promoted -> <path>]` is written by `lessons promote`; the path is relative to the project root, and for a guard it reads ` [promoted -> guard: <pattern>]`.
   A key is promoted when any of its Rule lines carries the marker, and a promoted key is never due again.
   `promote` marks every line of the key, so a line of a promoted key with no marker was recorded after the promotion: the rule [broke after its promotion](#broken-after-promotion).
 - The marker ` [retired]`, or ` [retired -> <key>]` when another rule replaced it, is written by `lessons retire`; a key is retired when any of its lines carries it.
@@ -643,14 +764,16 @@ The threshold is the constant 2 in `scripts/lessons.py`; it is not a config key.
 A promoted rule recorded again broke after its promotion.
 The method says such a rule needs a check that a machine runs, not another note, and that the check counts as enforced only after it failed on the recorded error.
 So the kit keeps the rule on the list until it has a [lesson eval](#lesson-evals) case: a file in `records.evals` with `- Key: <key>`, usually with a Check command that runs the check on the recorded failure.
-Until then `record lesson` prints the notice, the prompt reminder names the key, and `lessons check` lists it.
+Until then `record lesson` prints the notice, the prompt hook names the key, and `lessons check` lists it.
+A rule promoted to a guard (see [lessons promote](#lessons-promote)) is the exception: the deny rule is the machine check, so recording it again does not list it as broken.
+The notice then says that the repeat took a form of the command that the pattern does not match: widen the pattern, and add the form to the guard cases file.
 
 ### lessons check
 
 | Command | What it does |
 | --- | --- |
 | `lessons check` | Prints five sections and exits 0, a report and not a gate. Each section says `none` when it is empty. |
-| `lessons check --quiet` | Prints the one line that the prompt reminder adds, and nothing when no rule is due or broken. |
+| `lessons check --quiet` | Prints the one line that the prompt hook adds, and nothing when no rule is due or broken. |
 
 1. Due: every key seen twice or more and not promoted or retired, with its dates, its tasks, its roles and the promote command.
 2. Broken after promotion: every promoted key recorded again since its promotion, with no eval case, with the target, the dates and tasks of the new lines, and what to add.
@@ -673,12 +796,12 @@ commit-by-path (seen 2 times, promoted -> docs/agents/roles/web.md, from the own
 - The score is BM25 with `K1` 1.5 and `B` 0.75, constants in `scripts/lessons.py`; only keys that share a term with the query are listed, ties go by key.
 - With no match it says so and suggests the words of the situation, such as the command, the file or the step.
 
-Gate 2 runs it with the goal and the plan in a sentence, and the brief template has the orchestrator run it for each unit; the prompt hook runs it on the prompt (see [Gate reminder](#gate-reminder)).
+Gate 2 runs it with the goal and the plan in a sentence, and the brief template has the orchestrator run it for each unit; the prompt hook runs it on the prompt when `recall.prompt` is on (see [Gate reminder](#gate-reminder)), and the [lessons skill](../skills/lessons/SKILL.md) tells the agent to run it before a change that is not trivial, after a failure and after a correction.
 It reads only the lessons file, so it is as good as the When lines are: write them in the words of the moment the rule applies.
 
 ### lessons promote
 
-`lessons promote <key> --to <role|walls> [--text "<final wording>"] [--force]` moves a rule up:
+`lessons promote <key> --to <role|walls> [--text "<final wording>"] [--force]` moves a rule up, and `lessons promote <key> --to guard --pattern "<command pattern>" [--text "<reason>"] [--force]` turns it into a guard:
 
 1. `--to <role>` appends `- <text> (lessons: <date>, <date>)` as the last bullet of the `## Pitfalls` section of the card `<records.roles>/<role>.md`; the section is added at the end when the card has none, and a placeholder bullet of the section is replaced.
    The card must exist, or the command exits 2 with a hint to copy `templates/roles/role-card.md` from the plugin.
@@ -686,9 +809,22 @@ It reads only the lessons file, so it is as good as the When lines are: write th
 3. The text is `--text`, else the rule text of the newest entry of the key; the dates are those of every entry of the key, oldest first.
 4. Every Rule line of the key then gets ` [promoted -> <path of the card or the walls file>]`, and the command prints what it wrote and where.
 
+A rule that keeps repeating is better enforced by a hook than by text, so `--to guard` writes three things:
+
+1. The pattern, as `{"match": "<pattern>", "reason": "Recorded rule <key>: <text>"}`, at the end of `commands.deny` in `.claude/agent-steddy.json`.
+   A missing file is created with only that key, and the other keys of an existing file stay.
+   The file is written again with two space indents, since JSON keeps no layout.
+2. The line `deny <pattern>` at the end of the guard cases file (`records.guardCases`), created with a one line header comment when it is missing, so `agent-steddy guard --cases` keeps the rule honest.
+3. The marker ` [promoted -> guard: <pattern>]` on every Rule line of the key.
+
+A pattern is the program and the words after it, as in [Command matching](#command-matching), such as `acme-cli config push`.
+Before it writes anything the command asks the Bash guard about the pattern as a command line, with the new rule added, and refuses unless the verdict is deny.
+A rule or a case that is already in the file is not added a second time, and the output says so.
+
 It refuses, exit 2 and nothing written, an unknown key, a key seen less than twice (unless `--force`), a key that is already promoted or retired, a role with no card or a name that is not a file name, and a text that is empty, on more than one line or holds a marker.
+With `--to guard` it also refuses a missing `--pattern`, and `--pattern` with any other target; a pattern that is empty, on more than one line, that starts with `@` or `#`, or holds `]` or a marker; a pattern that the guard does not deny; and a config file that cannot be read, is not valid JSON, is not an object, or has a `commands` or `commands.deny` of another type, which is never overwritten.
 `--force` lifts only the count.
-It reads the lessons file and the target, writes the target, then writes the lessons file; two agents promoting at the same moment could lose a change.
+It reads the lessons file and the targets, writes the targets, then writes the lessons file; two agents promoting at the same moment could lose a change.
 
 ### lessons retire
 

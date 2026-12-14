@@ -30,9 +30,9 @@ class Refuse(Exception):
         self.code = code
 
 
-def git(root, *args, check=True):
-    """The finished `git -C root args...`; a failure raises Refuse unless `check` is false."""
-    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+def git(root, *args, check=True, timeout=None):
+    """The finished `git -C root args...`; a failure raises Refuse unless `check` is false, and a call that runs past `timeout` seconds raises subprocess.TimeoutExpired."""
+    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout)
     if check and done.returncode:
         raise Refuse(f"git {' '.join(args)} failed: {done.stderr.strip() or done.stdout.strip()}")
     return done

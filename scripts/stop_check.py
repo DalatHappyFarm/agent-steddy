@@ -1,7 +1,7 @@
 """SubagentStop hook: block a subagent's first attempt to stop when its hand-back misses something the project requires, or when it leaves a dev port listening.
 
 Reads the hook input as JSON on stdin and prints a block decision, or nothing to let the agent stop.
-`handback.agents` lists the agent type patterns that are checked (none by default, so a project opts in) and `handback.required` the patterns the final message must contain.
+`handback.agents` lists the agent type patterns that are checked (none by default, so a project opts in) and `handback.required` the patterns the final message must contain (none by default, so the ports are the only fact checked).
 `resources.ports` lists the TCP ports that must not be listening when a checked agent stops; one block names both what the hand-back misses and the ports that are busy.
 It blocks once: when the agent is already continuing because of a stop hook (`stop_hook_active`), it is allowed to stop.
 Any internal error lets the agent stop (prints nothing, exits 0), so a bug here never traps a session.

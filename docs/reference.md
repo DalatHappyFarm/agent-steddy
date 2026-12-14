@@ -6,20 +6,25 @@ Start with the [README](../README.md) for what agent-steddy is and how to set it
 ## How a task flows
 
 <!-- diagram source: docs/diagrams/flow.json -->
-![agent-steddy: one task passes seven gates, Intake, Recall, Shape, Act, Prove, Record and Deliver.
-The gate reminder fires on every prompt, adds the gates to it and starts the task clock.
+![agent-steddy: the main session gets facts and the walls, and a subagent gets the method.
+A guided agent passes one task through seven gates, Intake, Recall, Shape, Act, Prove, Record and Deliver.
+The meter adds one line of facts to every prompt and after every turn that used tools (context size, task time, Bash runs, last verify result, branch), and the prompt starts the task clock.
 The Bash guard checks every command, in the main session and in a subagent, while timing and the secret scan watch it.
-When the work is delegated, the agent guard checks a subagent when it starts, the write fence keeps a fenced agent inside its paths, and the stop check blocks a hand-back that misses a required item, once.
+When the work is delegated, the agent guard checks a subagent before it starts, the start hook gives a guided subagent the seven gates, the write fence keeps a fenced agent inside its paths, and the stop check blocks a hand-back that leaves a dev port listening or misses a required item, once.
 At gates 6 and 7 the finish skill records the decisions, a retro and a metrics line, the record files are committed by path, and record finish verifies the branch and merges it without pushing.](diagrams/flow.svg)
 
-Every task passes the same seven gates, from a one-line fix to a new feature; the [gates skill](../skills/gates/SKILL.md) says what each gate asks for.
+A guided agent passes every task through the same seven gates, from a one-line fix to a new feature; the [gates skill](../skills/gates/SKILL.md) says what each gate asks for.
+The main session is not required to walk them: it gets facts, and the walls hold for it.
 Hooks fire on events, not on gates:
 
-- The session start hook (`session_start.py`) runs when a session starts, resumes or is compacted: when the branch has a resume note it points at it.
-- The gate reminder (`gate_reminder.py`) runs on every prompt: it adds the gates to the prompt and starts the task clock.
-- When the work is delegated, `guard_agent.py` checks a subagent when it starts, `guard_write.py` keeps a fenced agent inside its paths, and `stop_check.py` blocks an incomplete hand-back, or a dev port left listening, once.
+- The session start hook (`session_start.py`) runs when a session starts, resumes or is compacted: when the branch has a resume note it points at it, then it adds a short description of the kit.
+- The meter (`gate_reminder.py`) runs on every prompt: it adds the `agent-steddy meter:` line to the prompt and starts the task clock.
+  `turn_meter.py` adds the same line after each model turn that used tools (`PostToolBatch`), for the main thread only.
+  The seven gates and the recalled lessons join it only when a project turns on `reminder.enabled` or `recall.prompt`.
+- When the work is delegated, `guard_agent.py` checks a subagent before it starts, `subagent_start.py` gives a guided subagent the seven gates as context when it starts, `guard_write.py` keeps a fenced agent inside its paths, and `stop_check.py` blocks a hand-back that leaves a dev port listening or lacks a required item, once.
 - The Bash hooks run on every command, in the main session and in a subagent: `guard_bash.py` checks it, `tool_timing.py` times it (and tells the agent to test its premise when a command has failed twice in a row) and `secret_output_scan.py` hides a secret in its output.
 - Gates 6 and 7 are commands, not hooks: the [finish skill](../skills/finish/SKILL.md) records the decisions, the retro and the metrics line, commits the record files by path, and runs `agent-steddy record finish`, which verifies the branch, fast-forwards the working branch onto it and never pushes.
+- Lessons are pulled, not pushed: the [lessons skill](../skills/lessons/SKILL.md) tells the agent to run `agent-steddy lessons find` before a change that is not trivial, after a failure and after a correction.
 
 ## Layout
 
@@ -29,7 +34,7 @@ agent-steddy/
 ├── bin/agent-steddy             the command for metrics, records, lessons and resume notes (on the Bash PATH while the plugin is enabled)
 ├── hooks/hooks.json             which script runs on which Claude Code event
 ├── scripts/                     the hook scripts and the command's code (Python, standard library only)
-├── skills/                      the method: the gates skill and the finish skill
+├── skills/                      the method: the gates skill, the finish skill and the lessons skill
 ├── templates/                   agent, role card and brief templates for a project to copy
 ├── examples/acme/               an example project: config, agents and role cards
 ├── docs/                        config reference, roadmap and the diagrams
@@ -67,31 +72,34 @@ See [docs/config.md](config.md) for the details and the limits of the matching.
 
 ## Agent rules
 
-Three more hooks keep delegated agents inside their lane.
+Four more hooks keep delegated agents inside their lane and give them a frame.
 Agents shipped in a plugin ignore the `hooks` field of their frontmatter, so these rules live in plugin hooks that read `agent_type` from the hook input.
-Each one reads its keys from the project config and does nothing until they are set; the stop check is off until a project opts in.
+Each one reads its keys from the project config.
+The agent guard, the write fence and the stop check do nothing until their keys are set, and the stop check is off until a project opts in; the start hook guides every subagent by default.
 
 | Hook | Runs | What it blocks |
 | --- | --- | --- |
 | `guard_agent.py` | before the tool that starts a subagent (`Agent`, and `Task`, its older name) | An agent type that matches no pattern of `agents.allowed`, and a passed `model` that lacks the model name `agents.models` gives that type. |
+| `subagent_start.py` | when a subagent starts (`SubagentStart`) | Nothing: it cannot block. It adds `reminder.text`, the seven gates by default, to the context of a subagent whose type matches `guided.agents` (`["*"]` by default), and never to the built-in read-only types `Explore`, `Plan`, `statusline-setup` and `claude-code-guide`. |
 | `guard_write.py` | before `Write`, `Edit`, `MultiEdit` and `NotebookEdit` | A write outside the path prefixes of `agents.writeFences`, for an agent type that has a fence. A prefix is relative to the worktree that holds the file, so one entry covers every worktree of the repo. The main session and unfenced agents are not fenced. |
-| `stop_check.py` | when a subagent is about to stop | A hand-back that lacks a `handback.required` item (by default a status, a verification level and a retro line), or a dev port of `resources.ports` that is still listening, for an agent type in `handback.agents`. It blocks once. |
+| `stop_check.py` | when a subagent is about to stop | A hand-back that lacks a `handback.required` item (none by default; [guided hand-back](config.md#guided-hand-back) lists a status, a verification level and a retro line), or a dev port of `resources.ports` that is still listening, for an agent type in `handback.agents`. It blocks once. |
 
 The write fence guards the file-writing tools only; a write through the Bash tool is not fenced.
 See [docs/config.md](config.md) for the keys and the matching rules.
 
 ## Measure and record
 
-Four more hooks run around the work: three collect the data, one points at a resume note.
+Five more hooks run around the work: two collect the data, and three give the main session facts: the resume pointer and the short description, and the meter line at each prompt and after each turn.
 The `agent-steddy` command turns the data into numbers and keeps the record of decisions and lessons, and the resume notes for a task that stops early.
 The data and the notes are local state in the git common dir (`.git/agent-steddy/`), shared by every worktree and never committed.
 
 | Hook | Runs | What it does |
 | --- | --- | --- |
-| `tool_timing.py` | before and after every Bash command | Logs how long the command took, the session, the agent and whether it failed, with the command normalized (no `cd` prefix, relative paths, no heredoc body, secrets redacted). After a failure that is the second or later in a row for the same command in the session, it adds the premise nudge: stop, write the premise of the fixes as one sentence and test it (`nudges.premise` turns it off). Before each command it also writes the marker of the session, which lets the `agent-steddy` command warn when the hooks do not run in its session ([hooks live check](config.md#hooks-live-check)). |
+| `tool_timing.py` | before and after every Bash command | Logs how long the command took, the session, the agent and whether it failed, with the command normalized (no `cd` prefix, relative paths, no heredoc body, secrets redacted). After a failure that is the second or later in a row for the same command in the session, it adds the premise nudge: one line that states how many times the command failed in a row and names the gates skill rule "attack the premise" (`nudges.premise` turns it off). Before each command it also writes the marker of the session, which lets the `agent-steddy` command warn when the hooks do not run in its session ([hooks live check](config.md#hooks-live-check)). |
 | `secret_output_scan.py` | after every Bash command | Replaces a secret in the output the agent reads with `[REDACTED:<pattern>]` and tells the agent to report it. After a failed command it can only warn. It never prints the value. |
-| `session_start.py` | when a session starts, resumes, is cleared, is compacted or is forked (`SessionStart`) | When the checked out branch has a resume note, adds the line `Resume note for <branch> from <date>: run agent-steddy resume before you start.` to the context, and nothing otherwise. |
-| `gate_reminder.py` | when a prompt is submitted | Adds the seven gates (or `reminder.text`) to the prompt context, with one more line while a rule is seen twice and not promoted or broke after its promotion, then up to three recorded rules that match the prompt (`recall.prompt`), and starts the task clock when no task is pending (not on a background task's notification). |
+| `session_start.py` | when a session starts, resumes, is cleared, is compacted or is forked (`SessionStart`) | Adds to the context, first, the line `Resume note for <branch> from <date>: run agent-steddy resume before you start.` when the checked out branch has a resume note, then a short description of the kit: the meter line and the verify command that `record finish` runs ([session description](config.md#session-description); `meter.enabled` turns it off). |
+| `gate_reminder.py` | when a prompt is submitted | Adds the meter line to the prompt context: the context size, the task time, the Bash runs and failures of the session, the last verify result, the branch and the uncommitted files ([meter](config.md#meter); `meter.enabled`). With `reminder.enabled` it adds the seven gates (or `reminder.text`) first, and with `recall.prompt` up to three recorded rules that match the prompt last. One more line comes while a rule is seen twice and not promoted, or broke after its promotion. It starts the task clock when no task is pending (not on a background task's notification). |
+| `turn_meter.py` | after each model turn whose tool calls finished (`PostToolBatch`) | Adds the same meter line to the context, for the main thread only: it prints nothing for a subagent, and with `meter.enabled` off. The context part shows the window when the input gives it, as `context 48k / 1000k tokens`. It does not start or touch the task clock and adds no learning loop line. |
 
 | Command | What it does |
 | --- | --- |
@@ -109,6 +117,7 @@ The data and the notes are local state in the git common dir (`.git/agent-steddy
 | `agent-steddy lessons check [--quiet]` | Lists the rules seen twice and not promoted, the promoted rules recorded again with no eval case, the rules with no When, the Rule lines with no key (with a suggested key) and the role cards to prune; `--quiet` prints the one reminder line, or nothing. |
 | `agent-steddy lessons find "<query>" [--top N]` | Prints the rules that fit a task, best first: BM25 over each key's words, rule texts and When lines, retired rules left out. |
 | `agent-steddy lessons promote <key> --to <role\|walls> [--text T] [--force]` | Writes a repeated rule as the last bullet of the role card's Pitfalls, or into `records.walls`, and marks its Rule lines ` [promoted -> <path>]`. |
+| `agent-steddy lessons promote <key> --to guard --pattern P [--text T] [--force]` | Turns a repeated rule into a guard: adds the pattern `P` to `commands.deny` of the project config, adds `deny P` to the guard cases file, and marks its Rule lines ` [promoted -> guard: P]`. It refuses a pattern that the guard does not deny. |
 | `agent-steddy lessons retire <key> [--by K]` | Marks a rule that no longer holds ` [retired]`, or ` [retired -> K]`; find, check and record then leave it out. |
 | `agent-steddy lessons eval [--key K] [--judge] [--model M] [--bare]` | Runs the eval cases in `records.evals`: each Check command, and with `--judge` the cases that `claude -p` answers and judges against their criteria (`--bare` answers without the walls and the lessons, to see whether a case needs them); a summary by kind (seen, new), exit 1 when one fails. |
 
@@ -118,9 +127,10 @@ See [docs/config.md](config.md) for the clocks, the file formats, `finish`, the 
 
 ## Method
 
-The method for a task has three parts.
+The method has four parts.
 
-- The [gates skill](../skills/gates/SKILL.md) holds the walls, the seven gates, the rules inside the gates, task sizing, the verification ladder, roles and the learning loop; its description tells Claude when to load it.
+- The [gates skill](../skills/gates/SKILL.md) is the playbook of a guided agent and of a brief: the walls, the seven gates, the rules inside the gates, task sizing, the verification ladder, roles and the learning loop; its description tells Claude when to load it, and the main session need not walk it.
+- The [lessons skill](../skills/lessons/SKILL.md) tells an agent when to look up a recorded rule and when to record one, so lessons are pulled and not pushed.
 - The [finish skill](../skills/finish/SKILL.md) runs gates 6 and 7 as commands: the decisions, the retro, the metrics line, the commit of the records, the merge and the report.
 - The [templates](../templates/README.md) hold an orchestrator role card, the shape of a role card, an agent file for each kind of agent and the brief for a subagent; a project copies them and fills in the placeholders.
 

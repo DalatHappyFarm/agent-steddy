@@ -1,14 +1,15 @@
 ---
 name: gates
-description: The method for any non-trivial task in a project that works with Claude Code agents - the walls, the seven gates (intake, recall, shape, act, prove, record, deliver), the rules inside the gates, task sizing, the verification ladder, roles and the learning loop. Load it before planning, splitting or briefing agent work, and before recording a finished task.
+description: The playbook for a guided agent and for a brief - the walls, the seven gates (intake, recall, shape, act, prove, record, deliver), the rules inside the gates, task sizing, the verification ladder, roles and the learning loop. Load it before planning, splitting or briefing agent work, and before recording a finished task. A strong main session may read it as reference and need not walk the gates.
 ---
 
 # Gates
 
-Every task passes the same seven gates inside the same walls, from a one-line fix to a new feature.
+This page is the playbook for guided agents and for briefs: a guided subagent gets the seven gates from the `SubagentStart` hook, and a brief tells the agent to follow them.
+A guided agent passes every task through the same seven gates inside the same walls, from a one-line fix to a new feature, and skips no gate.
 The gates do not change; what happens inside a gate depends on the role the agent plays.
 Small tasks pass a gate in one thought, and large tasks leave a written artifact at each gate.
-No gate is skipped.
+The main session is not required to walk the gates, since a strong model chooses its own steps; the walls below hold for it as well.
 
 The kit's hooks enforce what a machine can check.
 This page carries the rest, and each wall says which hook or rule enforces it, or that none does.
@@ -81,7 +82,7 @@ They are judgment, and no hook enforces them; the one mechanism that points at a
 - **Attack the premise.**
   When two fixes that rest on one premise fail the same check, stop.
   Write the premise as one sentence, make an observation that would differ if it were false, and follow the evidence; make no third fix before that.
-  The premise nudge points at this rule: when the same Bash command has failed twice in a row in the session, the `PostToolUseFailure` hook `tool_timing.py` adds a line that says to stop and test the premise (`nudges.premise` turns it off). (pstack: attack-the-premise)
+  The premise nudge points at this rule: when the same Bash command has failed twice in a row in the session, the `PostToolUseFailure` hook `tool_timing.py` adds a line that states the count and names this rule (`nudges.premise` turns it off). (pstack: attack-the-premise)
 
 ### Deliver
 
@@ -210,7 +211,7 @@ The kit counts the repeats and writes the promotion; a person or an agent keeps 
    The When is the situation the rule applies to, in the words an agent would use at that moment ("about to report that a test run passed from a command whose output went through a pipe"), because it is what `lessons find` and the prompt hook match; a label such as "exit codes" finds nothing.
 2. A rule seen a second time moves into the Pitfalls of the matching role card.
    After the write the command prints `<key> is now seen <n> times` and the `agent-steddy lessons promote <key> --to <role>` command, with the roles of those entries, most common first.
-   `agent-steddy lessons check` lists every rule that is due, and the prompt reminder adds one line while any rule is due, so a repeat is not left to memory.
+   `agent-steddy lessons check` lists every rule that is due, and the prompt hook adds one line below the meter (or the guided reminder) while any rule is due, so a repeat is not left to memory.
 3. A role rule broken a second time, or any rule about safety, data or money, moves into the walls file instead: `agent-steddy lessons promote <key> --to walls`.
    A promoted rule that breaks again is recorded under its own key, not a new one: the command refuses a new key whose closest recorded rule is promoted until you choose, and the old key prints that the rule broke after its promotion.
    When a machine can check it, it also becomes a check: a project config entry such as `commands.deny`, `agents.writeFences` or `handback.required`, a hook, a test, or a new built-in rule in the kit.
@@ -218,7 +219,7 @@ The kit counts the repeats and writes the promotion; a person or an agent keeps 
    For a deny rule, `agent-steddy guard "<the recorded command>" --expect deny` is that run.
    Keep the line in the guard cases file (`records.guardCases`, a line `deny <the recorded command>`), so that `agent-steddy guard --cases` in the verify command fails when a config edit or a plugin update stops denying it.
    Until then the rule stays prose in the Enforced by sense, written down and not enforced, and the walls table does not name the check.
-   Keep that run as a lesson eval case (`records.evals`, `- Key: <key>`, `- Kind: seen`, a `- Check:` command), and add a `new` case that the agent has not met, so a pass shows the rule generalized; a rule broken after its promotion stays on the `lessons check` list and the prompt reminder until it has a case.
+   Keep that run as a lesson eval case (`records.evals`, `- Key: <key>`, `- Kind: seen`, a `- Check:` command), and add a `new` case that the agent has not met, so a pass shows the rule generalized; a rule broken after its promotion stays on the `lessons check` list and the learning loop line of the prompt hook until it has a case.
    A rule that a script cannot check (judgment, wording, design) gets a case with a `## Prompt` and `## Criteria` instead, which `agent-steddy lessons eval --judge` answers and judges with `claude -p`.
 4. At each merge, prune: `agent-steddy lessons check` also lists role cards with more than 12 pitfalls, pitfalls in one card that look alike, rules with no When line, and Rule lines with no key, each with a suggested key.
    Merge duplicate rules, drop stale ones, and keep the cards short.

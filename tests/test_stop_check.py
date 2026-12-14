@@ -15,23 +15,29 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import project_config  # noqa: E402
 import stop_check  # noqa: E402
-from hook_runner import run_hook, write_config  # noqa: E402
+from hook_runner import GUIDED_REQUIRED, run_hook, write_config  # noqa: E402
 
-OPT_IN = {"handback": {"agents": ["acme-*"]}}
+OPT_IN = {"handback": {"agents": ["acme-*"]}}  # the default items: none
+GUIDED = {"handback": {"agents": ["acme-*"], "required": GUIDED_REQUIRED}}
 FULL = "Status: PASS. Done. Files changed: a.ts. Verification level used: L1, tests green. Retro: worked tests / exposed none / rule none."
 STATUS_HINT, LEVEL_HINT, RETRO_HINT = "a status: PASS, ISSUES or BLOCKED", "the verification level used", "a one line retro"
 
 
-def stop(message, config=OPT_IN, agent="acme-web", active=False):
+def stop(message, config=GUIDED, agent="acme-web", active=False):
     """The block reason for a hand-back, None when the agent may stop. A None argument leaves that field out of the hook input."""
     data = {"agent_type": agent, "last_assistant_message": message, "stop_hook_active": active}
     return stop_check.judge({k: v for k, v in data.items() if v is not None}, config)
 
 
 class DefaultItems(unittest.TestCase):
-    def test_the_default_items_are_a_status_a_verification_level_and_a_retro_in_that_order(self):
-        self.assertEqual([item["id"] for item in project_config.DEFAULTS["handback"]["required"]], ["status", "verification", "retro"])
-        self.assertEqual([item["hint"] for item in project_config.DEFAULTS["handback"]["required"]], [STATUS_HINT, LEVEL_HINT, RETRO_HINT + " (worked / exposed / rule)"])
+    """The guided list (GUIDED_REQUIRED, which the agent templates are written for) in a config of its own; the default is no item."""
+
+    def test_the_default_requires_nothing_and_the_guided_list_is_a_status_a_verification_level_and_a_retro_in_that_order(self):
+        self.assertEqual(project_config.DEFAULTS["handback"]["required"], [])
+        self.assertEqual([item["id"] for item in GUIDED_REQUIRED], ["status", "verification", "retro"])
+        self.assertEqual([item["hint"] for item in GUIDED_REQUIRED], [STATUS_HINT, LEVEL_HINT, RETRO_HINT + " (worked / exposed / rule)"])
+        for message in ["Done.", "", "   "]:
+            self.assertIsNone(stop(message, OPT_IN), message)  # an opted-in agent is checked, and with no item there is nothing to miss
 
     def test_a_hand_back_with_a_status_a_verification_level_and_a_retro_may_stop(self):
         for message in [FULL, "PASS verified at L2. retro: x.", "ISSUES. Verified. Retro line: x", "L3 and RETRO and BLOCKED", "Status: BLOCKED. Checked at L0. Retro: none."]:
@@ -68,8 +74,10 @@ class DefaultItems(unittest.TestCase):
         for status in ["Status: pass", "Status: Blocked", "passed", "PASSWORD", "BYPASS", "ISSUE", "UNBLOCKED", "NOISSUES", "PASS_", "Status:", ""]:
             self.assertIn(STATUS_HINT, stop(f"{status}. verified, retro") or "", status)
 
-    def test_a_project_that_only_opted_in_gets_the_status_item_and_one_with_its_own_list_does_not(self):
-        self.assertIn(STATUS_HINT, stop("Verified at L1. Retro: x."))  # the default list changed in 0.3.0
+    def test_a_project_that_only_opted_in_gets_no_item_and_one_with_its_own_list_gets_that_list(self):
+        self.assertIsNone(stop("Verified at L1. Retro: x.", OPT_IN))  # the default list was emptied in 0.8.0
+        self.assertIsNone(stop("x", {"handback": {"agents": ["acme-*"], "required": []}}))
+        self.assertIn(STATUS_HINT, stop("Verified at L1. Retro: x."))
         own = {"handback": {"agents": ["acme-*"], "required": [{"id": "retro", "pattern": "(?i:retro)", "hint": RETRO_HINT}]}}
         self.assertIsNone(stop("Verified at L1. Retro: x.", own))
 
@@ -89,8 +97,8 @@ def closed_port():
         return port
 
 
-def with_ports(ports, hint=None):
-    return {"handback": {"agents": ["acme-*"]}, "resources": {"ports": ports, **({"hint": hint} if hint else {})}}
+def with_ports(ports, hint=None, required=()):
+    return {"handback": {"agents": ["acme-*"], "required": list(required)}, "resources": {"ports": ports, **({"hint": hint} if hint else {})}}
 
 
 class ResourceSettings(unittest.TestCase):
@@ -116,11 +124,15 @@ class BusyPorts(unittest.TestCase):
             self.assertIn("end it with your full hand-back again, not just the resource note", reason)
             self.assertNotIn("Your hand-back is missing", reason)
             self.assertIn(f"port(s) {port}. Release them", stop(FULL, with_ports([port])))  # no hint, no parentheses
+            alone = stop("Done.", with_ports([port]))  # the default needs no item, so the port is the only fact
+            self.assertTrue(alone.startswith("Resources still running: "), alone)
+            self.assertNotIn("Your hand-back is missing", alone)
+        self.assertIsNone(stop("Done.", with_ports([port])))
         self.assertIsNone(stop(FULL, with_ports([port], "stop the dev server")))  # released
 
     def test_one_block_lists_the_missing_items_and_the_busy_ports(self):
         with listening() as port:
-            reason = stop("Done.", with_ports([port]))
+            reason = stop("Done.", with_ports([port], required=GUIDED_REQUIRED))
         self.assertIn(STATUS_HINT, reason)
         self.assertIn(LEVEL_HINT, reason)
         self.assertIn(f"port(s) {port}", reason)
@@ -164,7 +176,7 @@ class BusyPorts(unittest.TestCase):
 
     def test_without_lsof_the_resource_part_is_skipped_and_the_hand_back_part_still_blocks(self):
         with listening() as port, tempfile.TemporaryDirectory() as nowhere:
-            config = with_ports([port])
+            config = with_ports([port], required=GUIDED_REQUIRED)
             self.assertIsNotNone(stop(FULL, config))  # lsof is found here
             with mock.patch.dict(os.environ, {"PATH": nowhere}):
                 self.assertIsNone(stop(FULL, config))
@@ -209,7 +221,7 @@ class FakeLsof(unittest.TestCase):
             with self.lsof(broken), mock.patch.object(stop_check, "PROBE_SECONDS", 0.3):
                 started = time.monotonic()
                 self.assertIsNone(stop(FULL, with_ports([5555])), broken)
-                self.assertIn(STATUS_HINT, stop("Done.", with_ports([5555])), broken)
+                self.assertIn(STATUS_HINT, stop("Done.", with_ports([5555], required=GUIDED_REQUIRED)), broken)
                 self.assertLess(time.monotonic() - started, 3, broken)
 
 
@@ -219,7 +231,7 @@ class WhoIsChecked(unittest.TestCase):
             self.assertIsNone(stop("", config), config)
 
     def test_only_agents_that_match_a_pattern_are_checked(self):
-        config = {"handback": {"agents": ["acme-*", "Explore"]}}
+        config = {"handback": {"agents": ["acme-*", "Explore"], "required": GUIDED_REQUIRED}}
         for agent in ["acme-web", "acme-docs", "Explore"]:
             self.assertIsNotNone(stop("x", config, agent), agent)
         for agent in ["general-purpose", "Plan", "explore", "my-acme-web", "", None]:
@@ -228,8 +240,8 @@ class WhoIsChecked(unittest.TestCase):
     def test_a_missing_or_non_text_hand_back_cannot_be_judged_and_may_stop(self):
         for message in [None, 5, ["x"], {"a": 1}]:
             data = {"agent_type": "acme-web", "last_assistant_message": message}
-            self.assertIsNone(stop_check.judge(data, OPT_IN), message)
-        self.assertIsNone(stop_check.judge({"agent_type": "acme-web"}, OPT_IN))
+            self.assertIsNone(stop_check.judge(data, GUIDED), message)
+        self.assertIsNone(stop_check.judge({"agent_type": "acme-web"}, GUIDED))
 
 
 class BlocksOnce(unittest.TestCase):
@@ -241,7 +253,7 @@ class BlocksOnce(unittest.TestCase):
 
     def test_a_first_stop_is_blocked_and_the_second_one_is_not_through_the_hook(self):
         with tempfile.TemporaryDirectory() as tmp:
-            write_config(tmp, OPT_IN)
+            write_config(tmp, GUIDED)
             first = {"hook_event_name": "SubagentStop", "agent_type": "acme-web", "stop_hook_active": False, "last_assistant_message": "Done."}
             second = {**first, "stop_hook_active": True}
             self.assertEqual(run_hook("stop_check.py", first, tmp)["decision"], "block")
@@ -283,8 +295,8 @@ class RequiredItems(unittest.TestCase):
     def test_wrongly_typed_settings_are_read_as_the_defaults(self):
         self.assertIsNone(stop("", {"handback": {"agents": "acme-*"}}))  # not a list: nobody is opted in
         self.assertIsNone(stop("", {"handback": "acme-*"}))
-        self.assertIsNotNone(stop("", {"handback": {"agents": [3, None, "acme-*"]}}))  # a bad entry is skipped
-        self.assertIsNotNone(stop("x", {"handback": {"agents": ["acme-*"], "required": "retro"}}))  # the default items apply
+        self.assertIsNotNone(stop("", {"handback": {"agents": [3, None, "acme-*"], "required": GUIDED_REQUIRED}}))  # a bad entry is skipped
+        self.assertIsNone(stop("x", {"handback": {"agents": ["acme-*"], "required": "retro"}}))  # the default items apply, and there are none
 
 
 class ExampleConfig(unittest.TestCase):
@@ -294,14 +306,12 @@ class ExampleConfig(unittest.TestCase):
             (pathlib.Path(tmp) / ".claude" / "agent-steddy.json").write_text((ROOT / "examples" / "acme" / ".claude" / "agent-steddy.json").read_text())
             config = project_config.load(tmp)
         self.assertEqual(config["handback"]["agents"], ["acme-*"])
-        self.assertEqual([item["id"] for item in config["handback"]["required"]][:3], ["status", "verification", "retro"])
+        self.assertEqual(config["handback"]["required"], [])  # the example asks for no item; the ports are its hand-back check
         ports, hint = config["resources"]["ports"], config["resources"]["hint"]
         self.assertTrue(ports and hint)
         self.assertEqual(len(stop_check.port_spec(ports)), len(ports))  # every entry of the example is a valid port or range
         self.assertIsNone(stop(FULL + " Resources released: nothing started.", {**config, "resources": {"ports": [], "hint": hint}}))  # no probe: the result must not depend on this machine's ports
-        reason = stop("Done.", config)
-        for hint in [item["hint"] for item in config["handback"]["required"]]:
-            self.assertIn(hint, reason)
+        self.assertIsNone(stop("Done.", {**config, "resources": {"ports": [], "hint": hint}}))
         self.assertIsNone(stop("Done.", config, agent="Explore"))
 
 
@@ -316,7 +326,7 @@ class Hook(unittest.TestCase):
             return run_hook("stop_check.py", data, tmp, raw)
 
     def test_blocks_with_a_top_level_decision(self):
-        out = self.decide(OPT_IN, "Done.")
+        out = self.decide(GUIDED, "Done.")
         self.assertEqual(set(out), {"decision", "reason"})
         self.assertEqual(out["decision"], "block")
         self.assertIn("verification level", out["reason"])
@@ -325,6 +335,7 @@ class Hook(unittest.TestCase):
 
     def test_lets_a_complete_hand_back_and_an_agent_that_is_not_opted_in_stop(self):
         self.assertIsNone(self.decide(OPT_IN, FULL))
+        self.assertIsNone(self.decide(OPT_IN, "Done."))  # the default asks for no item
         self.assertIsNone(self.decide(OPT_IN, "Done.", agent="Explore"))
         self.assertIsNone(self.decide(None, "Done."))
 

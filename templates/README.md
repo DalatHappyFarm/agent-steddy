@@ -36,6 +36,17 @@ The [example project](../examples/acme/README.md) shows the agents, the role car
 6. Run `agent-steddy metrics selftest` in the project; it prints `selftest ok` when the installed scripts work, and a line on whether the hooks run in this session.
    Start a new Claude Code session after you commit: hooks load only when a session starts.
 
+## Optional frontmatter
+
+An agent file can carry two more keys of Claude Code, which the templates leave out:
+
+- `skills: [agent-steddy:gates]` has Claude Code load the gates skill into the agent at its start, so the agent has the seven gates and the walls as its own method.
+  The kit's `SubagentStart` hook already gives a guided agent the gates as context; use `skills:` when you want the whole skill, not the short text.
+- `memory: project` (or `user`, or `local`) gives the agent a memory folder that persists between its runs.
+  The kit does not read it, so the lessons file stays the record that the team shares.
+
+Both keys go in the frontmatter at the top of the agent file, next to `name` and `model`.
+
 ## Fold or keep
 
 The main session is the loop, and an agent file is worth having only when its role earns a subagent: it reads far more than it hands back, its work must be independent of the author, or it runs in parallel with other units (see Roles in the [gates skill](../skills/gates/SKILL.md#roles)).
@@ -46,7 +57,8 @@ Measure the tokens and the minutes of a few real docs tasks with and without the
 ## The hand-back block
 
 Each agent file and the brief end with the same four lines, `Status`, `Verification`, `Resources` and `Retro`, that the agent copies to the top of its final message and fills in.
-A hand-back that the stop check blocks costs the agent an extra turn, so the block is written to pass it on the first try: each line carries the words of the item it stands for, in the default `handback.required` and in the example config, which adds a `resources` item.
+A hand-back that the stop check blocks costs the agent an extra turn, so the block is written to pass it on the first try: each line carries the words of the item it stands for, in the three guided items of `handback.required` and in the example config, which adds a `resources` item.
+The default `handback.required` is empty, so a project that wants those items checked lists them (see Guided hand-back in the config reference).
 When your `handback.required` asks for something else, add a line for it to the block in every agent file and in the brief, with the words its pattern looks for.
 
 ## Keep the copies in step

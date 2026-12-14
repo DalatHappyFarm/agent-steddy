@@ -23,6 +23,7 @@ BIN = ROOT / "bin" / "agent-steddy"
 NOW = dt.datetime(2026, 10, 30, 14, 5)
 IN_REPO = {"resume": {"folder": "docs/agents/resume"}}
 SETTINGS = [("local state", {}), ("in the repo", IN_REPO)]
+QUIET = {"meter": {"enabled": False}}  # the session start hook also describes the kit unless the meter is off; these tests are about the resume pointer
 PAUSE = {"intent": "add the pricing page", "done": "the page renders, L1 unit tests green", "next_step": "write the footer test"}
 
 
@@ -437,12 +438,13 @@ class SessionStartHook(unittest.TestCase):
         for label, config in SETTINGS:
             for source in ["startup", "resume", "clear", "compact", "fork"]:
                 with self.subTest(label, source=source), repo() as root:
-                    write_config(root, config)
+                    write_config(root, {**config, **QUIET})
                     paused(root, config)
                     self.assertEqual(self.hook(root, source), {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": self.LINE}})
 
     def test_nothing_is_printed_without_a_note_for_this_branch(self):
         with repo() as root:
+            write_config(root, QUIET)
             self.assertIsNone(self.hook(root))  # no note folder at all
             paused(root)
             git(root, "switch", "-q", "main")
@@ -455,31 +457,34 @@ class SessionStartHook(unittest.TestCase):
     def test_a_linked_worktree_sees_the_note_of_its_branch(self):
         with repo() as root:
             git(root, "worktree", "add", "-q", str(root / "wt"), "-b", "side")
+            write_config(root, QUIET)
+            write_config(root / "wt", QUIET)
             paused(root / "wt", intent="in the worktree")
             self.assertEqual(self.hook(root / "wt")["hookSpecificOutput"]["additionalContext"], self.LINE.replace("feat/x", "side"))
             self.assertIsNone(self.hook(root))
 
     def test_a_broken_setup_prints_nothing_and_exits_0(self):
         with repo() as root:
+            write_config(root, QUIET)
             paused(root)
             for raw in ["", "not json", "[]"]:  # whatever arrives on stdin, the project comes from the environment
                 self.assertEqual(self.hook_raw(root, raw), self.LINE)
-            (root / ".claude").mkdir()
+            (root / ".claude").mkdir(exist_ok=True)
             (root / ".claude" / "agent-steddy.json").write_text("{ broken")  # the defaults apply, and the config's own warning stays out of the hook
             done = self.run_script(root)
             self.assertEqual((done.returncode, done.stderr), (0, ""))
             self.assertIn(self.LINE, done.stdout)
-            write_config(root, {"resume": {"folder": "../elsewhere"}})
+            write_config(root, {**QUIET, "resume": {"folder": "../elsewhere"}})
             done = self.run_script(root)
             self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
             git(root, "switch", "-q", "--detach")
-            write_config(root, {})
+            write_config(root, QUIET)
             self.assertEqual(self.run_script(root).stdout, "")
 
     def test_outside_a_git_repo_it_prints_nothing(self):
         with folder() as root:
             for config in [{}, IN_REPO]:
-                write_config(root, config)
+                write_config(root, {**config, **QUIET})
                 done = self.run_script(root)
                 self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""), config)
 
@@ -487,7 +492,7 @@ class SessionStartHook(unittest.TestCase):
         with repo() as root:
             (root / "docs" / "agents").mkdir(parents=True)
             (root / "docs" / "agents" / "resume").write_text("a file, not a folder")
-            write_config(root, IN_REPO)
+            write_config(root, {**IN_REPO, **QUIET})
             self.assertEqual(self.run_script(root).stdout, "")
 
     def test_a_project_with_no_note_never_calls_git(self):

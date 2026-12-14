@@ -24,6 +24,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from hook_runner import cli_env, git, make_repo, run_hook  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import project_config  # noqa: E402
+import session_start  # noqa: E402
 import stop_check  # noqa: E402
 
 
@@ -46,6 +48,12 @@ def write(agent, path):
     data = {"tool_name": "Write", "tool_input": {"file_path": path}, **({"agent_type": agent} if agent else {})}
     out = run_hook("guard_write.py", data, EXAMPLE)
     return out["hookSpecificOutput"]["permissionDecisionReason"] if out else None
+
+
+def prompt_lines(project, prompt="add a page", session_id=None):
+    """The lines of the context that the prompt hook adds, in order."""
+    data = {"hook_event_name": "UserPromptSubmit", "prompt": prompt, **({"session_id": session_id} if session_id else {})}
+    return run_hook("gate_reminder.py", data, project)["hookSpecificOutput"]["additionalContext"].split("\n")
 
 
 def stop(agent, message, active=False):
@@ -128,10 +136,10 @@ class StopCheck(unittest.TestCase):
         if busy:
             raise unittest.SkipTest(f"something on this machine listens on the example's dev port(s) {busy}")
 
-    def test_blocks_a_hand_back_that_misses_every_item_and_names_each_hint(self):
-        reason = stop("acme-web", "Done.")
-        for item in CONFIG["handback"]["required"]:
-            self.assertIn(item["hint"], reason)
+    def test_the_example_requires_no_hand_back_item_so_the_text_of_a_hand_back_is_not_blocked(self):
+        self.assertNotIn("required", CONFIG["handback"])  # the default is no item; the ports below are the hand-back check
+        for agent in ["acme-web", "acme-docs", "acme-auditor", "acme-verifier"]:
+            self.assertIsNone(stop(agent, "Done."), agent)
 
     @unittest.skipUnless(shutil.which("lsof"), "the probe needs lsof")
     def test_blocks_a_complete_hand_back_while_the_dev_server_port_listens_and_names_both_in_one_block(self):
@@ -146,23 +154,13 @@ class StopCheck(unittest.TestCase):
                 reason = stop(agent, COMPLETE)
                 self.assertIn(f"port(s) {port} ({CONFIG['resources']['hint']})", reason, agent)
                 self.assertNotIn("Your hand-back is missing", reason, agent)
-            reason = stop("acme-web", "Done.")
-            self.assertIn(CONFIG["handback"]["required"][0]["hint"], reason)
+            reason = stop("acme-web", "Done.")  # the port is a fact and needs no hand-back item to block
+            self.assertTrue(reason.startswith("Resources still running: "), reason)
+            self.assertNotIn("Your hand-back is missing", reason)
             self.assertIn(f"port(s) {port}", reason)
             self.assertIsNone(stop("acme-web", COMPLETE, active=True))
             self.assertIsNone(stop("general-purpose", COMPLETE))
         self.assertIsNone(stop("acme-web", COMPLETE))  # released
-
-    def test_blocks_only_the_items_that_are_missing(self):
-        hints = {item["id"]: item["hint"] for item in CONFIG["handback"]["required"]}
-        self.assertEqual(list(hints), ["status", "verification", "retro", "resources"])
-        reason = stop("acme-docs", "Status: PASS. Verified at L0. Retro: worked / exposed / rule.")
-        self.assertIn(hints["resources"], reason)
-        for item in ["status", "verification", "retro"]:
-            self.assertNotIn(hints[item], reason)
-        reason = stop("acme-docs", "Verified at L0. Retro: worked / exposed / rule. Resources: none started.")
-        self.assertIn(hints["status"], reason)
-        self.assertNotIn(hints["resources"], reason)
 
     def test_lets_a_complete_hand_back_stop(self):
         self.assertIsNone(stop("acme-web", COMPLETE))
@@ -191,8 +189,9 @@ class WholeTask(unittest.TestCase):
     def test_a_task_from_the_prompt_to_the_records_on_a_copy_of_the_example(self):
         records = CONFIG["records"]
         with copy_of_example() as project:
-            reminder = run_hook("gate_reminder.py", {"hook_event_name": "UserPromptSubmit", "prompt": "add a page"}, project)
-            self.assertEqual(reminder["hookSpecificOutput"]["additionalContext"], CONFIG["reminder"]["text"])
+            lines = prompt_lines(project, session_id="s1")  # the example takes the defaults: the meter is on, the reminder and the recall are off
+            self.assertEqual(len(lines), 1)
+            self.assertRegex(lines[0], r"^agent-steddy meter: task auto 0 min \| bash this session: 0 runs, 0 failed \| verify: not run in this session \| branch main, \d+ uncommitted files$")
             clock = project / ".git" / "agent-steddy" / "pending-task.json"
             self.assertTrue(clock.is_file())
 
@@ -250,8 +249,9 @@ class WholeTask(unittest.TestCase):
                 "a rule about safety, data or money goes --to walls instead",
             ])
             nudge = f"Learning loop: 1 rule(s) seen twice and not promoted ({key}); run agent-steddy lessons check."
-            prompt = {"hook_event_name": "UserPromptSubmit", "prompt": "add a page"}
-            self.assertEqual(run_hook("gate_reminder.py", prompt, project)["hookSpecificOutput"]["additionalContext"], CONFIG["reminder"]["text"] + "\n" + nudge)
+            lines = prompt_lines(project)
+            self.assertEqual(lines[1:], [nudge])  # the meter, then the learning loop line once
+            self.assertTrue(lines[0].startswith("agent-steddy meter: task auto "), lines[0])
             self.assertEqual(agent_steddy("lessons", "check", "--quiet", cwd=project).stdout.strip(), nudge)
             report = agent_steddy("lessons", "check", cwd=project).stdout
             self.assertIn(f"  {key}: seen 2 times", report)
@@ -269,13 +269,19 @@ class WholeTask(unittest.TestCase):
 
             found = agent_steddy("lessons", "find", "stage the files and commit them", cwd=project).stdout.splitlines()
             self.assertEqual(found, [f"{key} (seen 2 times, promoted -> docs/agents/roles/web.md, from the owner): commit by path, never git add all", "  when: a commit also took files of another agent"])
+            self.assertNotIn("Lessons that may apply", "\n".join(prompt_lines(project, prompt="commit the files")))  # the example leaves recall.prompt off: the agent pulls with lessons find
+            config = json.loads((project / ".claude" / "agent-steddy.json").read_text(encoding="utf-8"))
+            config["recall"] = {"prompt": True}
+            (project / ".claude" / "agent-steddy.json").write_text(json.dumps(config), encoding="utf-8")
             recalled = run_hook("gate_reminder.py", {"hook_event_name": "UserPromptSubmit", "prompt": "commit the files"}, project)["hookSpecificOutput"]["additionalContext"]
             self.assertIn(f"\n- {key} (seen 2 times, promoted -> docs/agents/roles/web.md, from the owner)", recalled)
 
             report = agent_steddy("lessons", "check", cwd=project).stdout
             self.assertEqual(report.splitlines()[:2], ["Due: rules seen 2 or more times and not promoted", "  none"])
             self.assertEqual(agent_steddy("lessons", "check", "--quiet", cwd=project).stdout, "")
-            self.assertEqual(run_hook("gate_reminder.py", prompt, project)["hookSpecificOutput"]["additionalContext"], CONFIG["reminder"]["text"])
+            lines = prompt_lines(project)
+            self.assertEqual(len(lines), 1)  # the learning loop line is gone, the meter stays
+            self.assertTrue(lines[0].startswith("agent-steddy meter: "), lines[0])
             self.assertFalse((project / records["walls"]).exists())
 
             evaluated = agent_steddy("lessons", "eval", cwd=project).stdout.splitlines()  # the example's case needs a model, so without --judge it is listed for review
@@ -295,13 +301,40 @@ class WholeTask(unittest.TestCase):
             self.assertIsNone(run_hook("tool_timing.py", failed(9, session="s2"), project, args=["fail"]))  # another session starts its own count
             nudge = run_hook("tool_timing.py", failed(2), project, args=["fail"])["hookSpecificOutput"]
             self.assertEqual(nudge["hookEventName"], "PostToolUseFailure")
-            self.assertTrue(nudge["additionalContext"].startswith("This command failed 2 times in a row in this session. "), nudge)
+            self.assertEqual(nudge["additionalContext"], "This command failed 2 times in a row in this session (gates skill: attack the premise).")
             config = json.loads((project / ".claude" / "agent-steddy.json").read_text(encoding="utf-8"))
             config["nudges"]["premise"] = False
             (project / ".claude" / "agent-steddy.json").write_text(json.dumps(config), encoding="utf-8")
             self.assertIsNone(run_hook("tool_timing.py", failed(3), project, args=["fail"]))
             slow = agent_steddy("metrics", "slow", "--days", "1", cwd=project).stdout  # the new fields leave the report as it was
             self.assertRegex(slow, rf"(?m)^ +4 +\S+ +\S+ +4 +{re.escape(command)}$")
+
+    def test_the_meter_counts_the_commands_of_the_session_and_reads_the_verify_run_of_the_example(self):
+        verify = CONFIG["verifyCommand"]
+
+        def logged(number, command, mode, session="s1", **extra):
+            data = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": f"toolu_{number}", "session_id": session, "tool_input": {"command": command}, "duration_ms": 30, **extra}
+            run_hook("tool_timing.py", data, project, args=[mode])
+
+        with copy_of_example() as project:
+            logged(1, verify, "post")
+            logged(2, "rg TODO web/", "post")
+            logged(3, "make test", "fail", error="Exit code 2")
+            logged(4, "rg TODO web/", "post", session="s2")  # another session is not counted
+            part = r"bash this session: 3 runs, 1 failed \| verify: last run 0 min ago, %s \| branch main, \d+ uncommitted files$"
+            self.assertRegex(prompt_lines(project, session_id="s1")[0], part % "passed")
+            logged(5, f"cd {project} && {verify}", "fail", error="Exit code 2")  # a failed run, with the cd prefix the log drops
+            self.assertRegex(prompt_lines(project, session_id="s1")[0], part.replace("3 runs, 1 failed", "4 runs, 2 failed") % "failed")
+            self.assertIn("bash this session: 1 run, 0 failed | verify: not run in this session", prompt_lines(project, session_id="s2")[0])
+
+    def test_a_subagent_of_the_example_starts_with_the_seven_gates_and_a_built_in_reader_with_nothing(self):
+        self.assertNotIn("guided", CONFIG)  # the example takes the default, every agent type
+        start = {"hook_event_name": "SubagentStart", "session_id": "s1", "agent_id": "a1"}
+        for agent in ["acme-web", "acme-docs", "acme-auditor", "acme-verifier"]:
+            out = run_hook("subagent_start.py", {**start, "agent_type": agent}, EXAMPLE)
+            self.assertEqual(out, {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": project_config.DEFAULT_REMINDER}}, agent)
+        for agent in ["Explore", "Plan"]:
+            self.assertIsNone(run_hook("subagent_start.py", {**start, "agent_type": agent}, EXAMPLE), agent)
 
     def test_a_pause_is_picked_up_with_the_commit_made_after_it_and_then_cleared(self):
         for folder in [None, "docs/agents/resume"]:  # the example's own setting, then the notes kept in the repo
@@ -327,7 +360,9 @@ class WholeTask(unittest.TestCase):
                 start = {"hook_event_name": "SessionStart", "source": "compact"}
                 pointer = run_hook("session_start.py", start, project)["hookSpecificOutput"]
                 self.assertEqual(pointer["hookEventName"], "SessionStart")
-                self.assertRegex(pointer["additionalContext"], r"^Resume note for feat/pricing from \d{4}-\d{2}-\d{2} \d{2}:\d{2}: run agent-steddy resume before you start\.$")
+                first, *rest = pointer["additionalContext"].split("\n")  # the pointer comes first, then the description of the kit
+                self.assertRegex(first, r"^Resume note for feat/pricing from \d{4}-\d{2}-\d{2} \d{2}:\d{2}: run agent-steddy resume before you start\.$")
+                self.assertEqual(rest, [session_start.description(CONFIG)])
 
                 git(project, "add", "footer.html")
                 git(project, "commit", "-q", "-m", "feat: footer link", "--", "footer.html")
@@ -339,7 +374,7 @@ class WholeTask(unittest.TestCase):
 
                 self.assertTrue(agent_steddy("resume", "--clear", cwd=project).stdout.startswith("cleared: "))
                 self.assertFalse((where / "feat__pricing.md").exists())
-                self.assertIsNone(run_hook("session_start.py", start, project))
+                self.assertEqual(run_hook("session_start.py", start, project)["hookSpecificOutput"]["additionalContext"], session_start.description(CONFIG))  # the description stays when the note is gone
                 self.assertTrue(agent_steddy("resume", cwd=project).stdout.startswith("no resume note for feat/pricing"))
 
     def test_the_recorded_guard_cases_of_the_example_hold_in_the_hook_and_in_the_command_and_a_weaker_config_fails_them(self):
