@@ -474,7 +474,7 @@ class OpenClock(unittest.TestCase):
             ("skills/gates/SKILL.md", [f"a clock that ran more than {line} minutes was left open over a break, so the command refuses it the same way", "`--minutes <active minutes>`",
                                        f"with the rows over {line} minutes listed below it as a clock left open", "median minutes by size"]),
             ("docs/reference.md", [f"a clock that ran more than {line} minutes, a working day: `--minutes <active minutes>` is then required", f"with the rows over {line} minutes listed below as a clock left open"]),
-            ("docs/config.md", ["a `metrics log` without `--minutes` of a clock that ran more than a working day) exit 2"]),
+            ("docs/config.md", ["Exit 2 also covers a `metrics log` without `--minutes` of a clock that ran more than a working day."]),
         ]:
             text = squash((ROOT / relative).read_text(encoding="utf-8"))
             for phrase in phrases:
