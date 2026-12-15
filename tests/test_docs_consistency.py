@@ -240,7 +240,7 @@ class HandBackBlock(unittest.TestCase):
             self.assertNotIn("- Hand back in English", text, path.name)  # the walls no longer carry the old bullet
         self.assertEqual(self.fences(self.BRIEF)[-1].splitlines()[-4:], self.LINES)
         self.assertIn("Hand back in English, starting with these four lines, filled in (pick one status)", self.fences(self.BRIEF)[-1])
-        self.assertIn("only your last message reaches the orchestrator", self.fences(self.BRIEF)[-1])
+        self.assertIn("Only your last message reaches the orchestrator", self.fences(self.BRIEF)[-1])
 
     def blocks(self):
         """(file name, the block of that file as text) for every file that ends with one."""

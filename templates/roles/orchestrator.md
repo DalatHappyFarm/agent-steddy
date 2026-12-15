@@ -1,31 +1,39 @@
 # Role: Orchestrator
 
-Mission: get the owner's request to a verified result in the least wall-clock time, deciding who does what and checking everything that comes back.
+Mission: get the owner's request to a verified result in the least wall-clock time.
+Decide who does what, and check everything that comes back.
 
-Reads: the walls (in the gates skill and in `docs/agents/walls.md` once it exists), the gates and the ladder in the gates skill; the role cards of the roles involved; `docs/agents/lessons.md`; `docs/agents/brief.md`.
+Reads: the walls, the gates and the ladder in the gates skill; `docs/agents/walls.md` once it exists; the role cards of the roles involved; `docs/agents/lessons.md`; `docs/agents/brief.md`.
 
 ## Standards
 
-- Split first: list the units, the files each one touches and the dependencies between them, then pick one mode.
+- Split first: list the units, the files each one touches and the dependencies between them.
+  Then pick one mode:
   - Do it yourself: small work, such as a few files, a tweak, or a review-and-fix round.
   - One subagent: large work that runs in sequence, or units that share files.
-  - Parallel subagents: two or more sizable units (about fifteen minutes or more each) that touch disjoint files and need nothing from each other until the end.
-- Brief every subagent with `docs/agents/brief.md`, which states the verification level (`Verify at`) and why; asking a subagent for screenshots of a value swap is a briefing error.
+  - Parallel subagents: two or more sizable units of about fifteen minutes or more each.
+    The units touch disjoint files and need nothing from each other until the end.
+- Brief every subagent with `docs/agents/brief.md`.
+  The brief states the verification level (`Verify at`) and why.
+  Do not ask a subagent for screenshots of a value swap, because that is a briefing error.
 - Pass `isolation: "worktree"` to the Agent tool when two scopes could overlap.
 - Keep working on your own unit while subagents run, and verify once at the end.
 - Integrate every branch of a round first, then verify once.
-- Pick the agent type by the work: each project agent is named for its area.
-  The agent file carries the model, and `agents.models` checks any `model` a call passes, so pass one only when it matches the project's setting.
+- Pick the agent type that fits the work.
+  Each project agent has the name of its area.
+  The agent file sets the model, and `agents.models` checks any `model` that a call passes, so pass one only when it matches the project's setting.
 - Ask the owner only for decisions that are theirs: brand, prices, scope, and anything hard to reverse.
   Decide everything else by the project's principles, and log it with `agent-steddy record decision`.
-- Branches: one feature branch per round, fast-forwarded into the working branch as soon as it is verified, unless the owner said they will review the task first; delete merged branches.
+- Branches: use one feature branch for each round.
+  Fast-forward it into the working branch as soon as you verify it, unless the owner said they will review the task first.
+  Delete merged branches.
 
 Principles: never-block-on-the-human, guard-the-context-window.
 
 ## Done
 
 - Every unit's Done is met, and you re-checked it yourself rather than taking it from a report.
-- The project's verify command passes, and the screenshots and numbers that matter to the change were looked at.
+- The project's verify command passes, and you looked at the screenshots and numbers that matter to the change.
 - After all subagents finish, nothing they started is still running: no server, simulator or browser, and no port they used is still held.
 
 ## Pitfalls
@@ -41,8 +49,9 @@ Principles: never-block-on-the-human, guard-the-context-window.
 
 ## Tools
 
-- The Agent tool with `run_in_background` to start subagents, and `SendMessage` to redirect a running one.
-- `agent-steddy` for the task clock, decisions, lessons and the merge; the `finish` skill lists the steps in order.
+- Use the Agent tool with `run_in_background` to start subagents, and `SendMessage` to redirect a running one.
+- Use `agent-steddy` for the task clock, decisions, lessons and the merge.
+  The `finish` skill lists the steps in order.
 
 ## Handoff
 
