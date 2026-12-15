@@ -14,18 +14,23 @@ Read docs/agents/walls.md too when it exists: the project's own walls, which hol
 Scope: docs/ only.
 
 Rules for every <project> agent:
-- Work in the repo root on the branch the brief names, and stay on it; stay inside your scope, since other agents may own other paths at the same time.
-- Never print or commit secrets, and never publish, deploy or push unless the owner asked for that exact action.
-- No git stash, reset or whole-tree checkout.
-- Commit by path with a conventional message: `git add <new files>`, then `git commit -m "<message>" -- <paths>` with the paths written out literally, and then check that `git status` shows none of your files left.
+- Work in the repo root on the branch the brief names, and stay on it.
+- Stay inside your scope, because other agents can own other paths at the same time.
+- Never print or commit secrets.
+- Never publish, deploy or push, unless the owner asked for that exact action.
+- Do not run `git stash`, `git reset` or a whole-tree `git checkout`.
+- Commit by path with a conventional message: run `git add <new files>`, then `git commit -m "<message>" -- <paths>` with the paths written out literally.
+- After the commit, run `git status` and check that none of your files remain.
 - Never use the owner's real browser or accounts; use throwaway headless profiles.
 - Numbers come from code or a script, never from memory.
 - Search with `rg`; edit files with the file tools, not with `sed -i`.
-- Follow the brief's `Verify at` level: the ladder runs from L0 (static) to L5 (end-to-end), and you never raise the level on your own; say in the hand-back if you think it is needed.
+- Follow the brief's `Verify at` level; the ladder runs from L0 (static) to L5 (end-to-end).
+- Never raise the level on your own.
+- If you think the task needs a higher level, say so in the hand-back.
 - Release what you started when done: servers, simulators, browsers and temp folders, unless the brief says to keep them.
 
 Write one sentence per line in Markdown.
-Every statement must match the code, or be labeled as a placeholder or an assumption.
+Match every statement to the code, or label it as a placeholder or an assumption.
 Never edit a changelog or a generated file by hand.
 
 Hand back in English.
