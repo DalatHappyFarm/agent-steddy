@@ -1,51 +1,163 @@
 {
-  "title": "agent-steddy: the main session gets facts and the walls, and a subagent gets the method. A guided agent passes one task through seven gates, Intake, Recall, Shape, Act, Prove, Record and Deliver. The meter adds one line of facts to every prompt and after every turn that used tools (context size, task time, Bash runs, last verify result, branch), and the prompt starts the task clock. The Bash guard checks every command, in the main session and in a subagent, while timing and the secret scan watch it. When the work is delegated, the agent guard checks a subagent before it starts, the start hook gives a guided subagent the seven gates, the write fence keeps a fenced agent inside its paths, and the stop check blocks a hand-back that leaves a dev port listening or misses a required item, once. At gates 6 and 7 the finish skill records the decisions, a retro and a metrics line, the record files are committed by path, and record finish verifies the branch and merges it without pushing.",
+  "title": "agent-steddy: the main session gets facts, a subagent gets the seven gates, and the walls hold for both. At the start of a session the main agent gets a short description of the kit. Each prompt, and each turn that used tools, brings the meter line of facts. The Bash hooks check, time and scan every command. When the main agent delegates work, the agent guard checks the subagent, and the start hook gives it the seven gates. The write fence keeps the subagent inside its paths, and the stop check blocks once when a dev port is still listening. A guided agent passes one task through seven gates: Intake, Recall, Shape, Act, Prove, Record and Deliver. At the end the finish skill records the decisions, a retro and a metrics line. Then record finish verifies the branch and merges it without pushing.",
   "width": 900,
   "sections": [
     {
-      "label": "One task, seven gates: the playbook of a guided agent",
+      "label": "Main session: facts and the walls",
+      "columns": [
+        [
+          {
+            "id": "start",
+            "title": "Session start",
+            "sub": "a short description"
+          }
+        ],
+        [
+          {
+            "id": "meter",
+            "title": "Meter",
+            "sub": "each prompt and turn"
+          }
+        ],
+        [
+          {
+            "id": "bash",
+            "title": "Bash hooks",
+            "sub": "guard, timing, scan"
+          }
+        ]
+      ],
+      "edges": [
+        {
+          "from": "start",
+          "to": "meter",
+          "label": "prompt"
+        },
+        {
+          "from": "meter",
+          "to": "bash",
+          "label": "commands"
+        }
+      ]
+    },
+    {
+      "label": "Subagent: the seven gates and the walls",
+      "columns": [
+        [
+          {
+            "id": "agent",
+            "title": "Agent guard",
+            "sub": "type and model"
+          }
+        ],
+        [
+          {
+            "id": "gates",
+            "title": "Start hook",
+            "sub": "gives the gates"
+          }
+        ],
+        [
+          {
+            "id": "fence",
+            "title": "Write fence",
+            "sub": "its own paths"
+          }
+        ],
+        [
+          {
+            "id": "stop",
+            "title": "Stop check",
+            "sub": "ports, once"
+          }
+        ]
+      ],
+      "edges": [
+        {
+          "from": "agent",
+          "to": "gates",
+          "label": "starts"
+        },
+        {
+          "from": "gates",
+          "to": "fence",
+          "label": "works"
+        },
+        {
+          "from": "fence",
+          "to": "stop",
+          "label": "hands back"
+        }
+      ]
+    },
+    {
+      "label": "The seven gates: the playbook of a guided agent",
       "items": [
-        {"label": "1 Intake", "tone": "blue"}, {"label": "2 Recall", "tone": "blue"}, {"label": "3 Shape", "tone": "blue"},
-        {"label": "4 Act", "tone": "amber"}, {"label": "5 Prove", "tone": "green"},
-        {"label": "6 Record", "tone": "grey"}, {"label": "7 Deliver", "tone": "grey"}
+        {
+          "label": "1 Intake",
+          "tone": "blue"
+        },
+        {
+          "label": "2 Recall",
+          "tone": "blue"
+        },
+        {
+          "label": "3 Shape",
+          "tone": "blue"
+        },
+        {
+          "label": "4 Act",
+          "tone": "amber"
+        },
+        {
+          "label": "5 Prove",
+          "tone": "green"
+        },
+        {
+          "label": "6 Record",
+          "tone": "grey"
+        },
+        {
+          "label": "7 Deliver",
+          "tone": "grey"
+        }
       ]
     },
     {
-      "label": "Gates 1 to 5: the hooks of every session, main and subagent",
+      "label": "One outcome gate: verify, then merge",
       "columns": [
-        [{"id": "meter", "title": "Meter", "sub": "each prompt and turn, facts"}],
-        [{"id": "bash", "title": "Bash hooks", "sub": "every command"}]
+        [
+          {
+            "id": "finish",
+            "title": "Finish skill",
+            "sub": "when the task ends"
+          }
+        ],
+        [
+          {
+            "id": "record",
+            "title": "Record",
+            "sub": "decisions, retro, metrics"
+          }
+        ],
+        [
+          {
+            "id": "merge",
+            "title": "record finish",
+            "sub": "verify, merge, no push"
+          }
+        ]
       ],
       "edges": [
-        {"from": "meter", "to": "bash", "label": "commands", "under": "guard, timing, secret scan"}
-      ]
-    },
-    {
-      "label": "Gates 1 to 5, when the work is delegated: the hooks of a subagent only",
-      "columns": [
-        [{"id": "agent", "title": "Agent guard", "sub": "before it starts"}],
-        [{"id": "start", "title": "Start hook", "sub": "gives the gates"}],
-        [{"id": "fence", "title": "Write fence", "sub": "a fenced agent writes"}],
-        [{"id": "stop", "title": "Stop check", "sub": "a hand-back, once"}]
-      ],
-      "edges": [
-        {"from": "agent", "to": "start", "label": "starts"},
-        {"from": "start", "to": "fence", "label": "works"},
-        {"from": "fence", "to": "stop", "label": "hand-back"}
-      ]
-    },
-    {
-      "label": "Gates 6 and 7: record and deliver",
-      "columns": [
-        [{"id": "skill", "title": "Finish skill", "sub": "walks gates 6 and 7"}],
-        [{"id": "record", "title": "Record", "sub": "decisions, retro, metrics"}],
-        [{"id": "commit", "title": "Commit", "sub": "record files"}],
-        [{"id": "finish", "title": "record finish", "sub": "verify, merge, no push"}]
-      ],
-      "edges": [
-        {"from": "skill", "to": "record", "label": "runs"},
-        {"from": "record", "to": "commit"},
-        {"from": "commit", "to": "finish"}
+        {
+          "from": "finish",
+          "to": "record",
+          "label": "runs"
+        },
+        {
+          "from": "record",
+          "to": "merge"
+        }
       ]
     }
   ]

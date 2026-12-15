@@ -7,17 +7,15 @@ Start with the [README](../README.md) for what agent-steddy is and how to set it
 ## How a task flows
 
 <!-- diagram source: docs/diagrams/flow.json -->
-![agent-steddy: the main session gets facts and the walls, and a subagent gets the method.
-A guided agent passes one task through seven gates, Intake, Recall, Shape, Act, Prove, Record and Deliver.
-The meter adds one line of facts to every prompt and after every turn that used tools
-(context size, task time, Bash runs, last verify result, branch), and the prompt starts the task clock.
-The Bash guard checks every command, in the main session and in a subagent, while timing and the secret scan watch it.
-When the work is delegated, the agent guard checks a subagent before it starts,
-the start hook gives a guided subagent the seven gates,
-the write fence keeps a fenced agent inside its paths,
-and the stop check blocks a hand-back that leaves a dev port listening or misses a required item, once.
-At gates 6 and 7 the finish skill records the decisions, a retro and a metrics line,
-the record files are committed by path, and record finish verifies the branch and merges it without pushing.](diagrams/flow.svg)
+![agent-steddy: the main session gets facts, a subagent gets the seven gates, and the walls hold for both.
+At the start of a session the main agent gets a short description of the kit.
+Each prompt, and each turn that used tools, brings the meter line of facts.
+The Bash hooks check, time and scan every command.
+When the main agent delegates work, the agent guard checks the subagent, and the start hook gives it the seven gates.
+The write fence keeps the subagent inside its paths, and the stop check blocks once when a dev port is still listening.
+A guided agent passes one task through seven gates: Intake, Recall, Shape, Act, Prove, Record and Deliver.
+At the end the finish skill records the decisions, a retro and a metrics line.
+Then record finish verifies the branch and merges it without pushing.](diagrams/flow.svg)
 
 A guided agent passes every task through the same seven gates, from a one-line fix to a new feature.
 The [gates skill](../skills/gates/SKILL.md) says what each gate asks for.
