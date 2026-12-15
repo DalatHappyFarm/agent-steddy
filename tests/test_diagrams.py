@@ -8,7 +8,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SPECS = sorted((ROOT / "docs" / "diagrams").glob("*.json"))
 # the page that shows each diagram, and the image path as that page writes it
-PAGES = {"architecture": (ROOT / "README.md", "docs/diagrams/architecture.svg"), "flow": (ROOT / "docs" / "reference.md", "diagrams/flow.svg")}
+PAGES = {"architecture": (ROOT / "README.md", "docs/diagrams/architecture.svg")}
 # the comment that names the spec, then the image; the alt text may run over several lines
 EMBED = re.compile(r"<!-- diagram source: (\S+) -->\n!\[(.*?)\]\((\S+?)\)", re.S)
 
@@ -18,8 +18,8 @@ def words(text):
 
 
 class Diagrams(unittest.TestCase):
-    def test_there_are_two_diagrams(self):
-        self.assertEqual([path.stem for path in SPECS], ["architecture", "flow"])
+    def test_there_is_one_diagram(self):
+        self.assertEqual([path.stem for path in SPECS], ["architecture"])
 
     def test_every_svg_is_drawn_from_its_spec_and_has_no_outside_requests(self):
         for spec in SPECS:

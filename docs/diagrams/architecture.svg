@@ -1,49 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 361" width="880" height="361" role="img" aria-label="agent-steddy sits between your Claude Code agents and your repo: its hooks give the main agent facts, give subagents the gates, block risky git commands and secret reads, and keep what the agents learn in docs/agents. A lesson&#x27;s life: a mistake is recorded as a rule, the rule is found when its situation comes back, promoted to a role card, the walls or a guard when it repeats, and checked by an eval case.">
-<title>agent-steddy sits between your Claude Code agents and your repo: its hooks give the main agent facts, give subagents the gates, block risky git commands and secret reads, and keep what the agents learn in docs/agents. A lesson&#x27;s life: a mistake is recorded as a rule, the rule is found when its situation comes back, promoted to a role card, the walls or a guard when it repeats, and checked by an eval case.</title>
-<style>
-  .t{font:600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif} .s{font:13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif} .lbl{font:12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif} .cmd{font:12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
-  .row{font:500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;letter-spacing:.08em} .p{font:600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif} .ln{stroke-width:1.5;fill:none}
-  .bg{fill:#F8F8F8} .node{fill:#FFFFFF;stroke:#E5E5E3} .hub{fill:#FFFFFF;stroke:#8C8F97} .t{fill:#1F1F21} .s{fill:#62656D} .lbl,.cmd{fill:#505258} .row{fill:#8C8F97} .ln{stroke:#9A9DA4} .hd{fill:#9A9DA4} .blue rect{fill:#CFE1FD;stroke:#357DE8} .blue text{fill:#123263} .green rect{fill:#D3F1A7;stroke:#5B7F24} .green text{fill:#37471F} .amber rect{fill:#FCE4A6;stroke:#C8894A} .amber text{fill:#693200} .grey rect{fill:#EBEBE9;stroke:#8C8F97} .grey text{fill:#292A2E} .red rect{fill:#FFD5D2;stroke:#E2483D} .red text{fill:#5D1F1A} .purple rect{fill:#EED7FC;stroke:#AF59E1} .purple text{fill:#48245D}
-  @media (prefers-color-scheme: dark) { .bg{fill:#1F1F21} .node{fill:#242528;stroke:#34363A} .hub{fill:#242528;stroke:#7E8188} .t{fill:#E4E5E8} .s{fill:#9FA2A8} .lbl,.cmd{fill:#B6B8BC} .row{fill:#7E8188} .ln{stroke:#7E8188} .hd{fill:#7E8188} .blue rect{fill:#123263;stroke:#4688EC} .blue text{fill:#CFE1FD} .green rect{fill:#37471F;stroke:#82B536} .green text{fill:#D3F1A7} .amber rect{fill:#693200;stroke:#C8894A} .amber text{fill:#FCE4A6} .grey rect{fill:#2F3033;stroke:#7E8188} .grey text{fill:#CECFD2} .red rect{fill:#5D1F1A;stroke:#F15B50} .red text{fill:#FFD5D2} .purple rect{fill:#48245D;stroke:#BF63F3} .purple text{fill:#EED7FC} }
-</style>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="hd" d="M0 0L10 5L0 10z"/></marker></defs>
-<rect class="bg" width="880" height="361" rx="16"/>
-<text class="row" x="28" y="40">HOW IT FITS</text>
-<rect class="node" x="28.0" y="102.0" width="150.0" height="70" rx="12"/>
-<text class="t" x="103.0" y="134.0" text-anchor="middle">You</text>
-<text class="s" x="103.0" y="153.0" text-anchor="middle">give tasks, review</text>
-<rect class="node" x="242.7" y="102.0" width="161.8" height="70" rx="12"/>
-<text class="t" x="323.6" y="134.0" text-anchor="middle">Claude Code</text>
-<text class="s" x="323.6" y="153.0" text-anchor="middle">main agent, subagents</text>
-<rect class="hub" x="469.2" y="102.0" width="168.1" height="70" rx="12" stroke-width="1.5"/>
-<text class="t" x="553.2" y="134.0" text-anchor="middle">agent-steddy</text>
-<text class="s" x="553.2" y="153.0" text-anchor="middle">plugin in your project</text>
-<rect class="node" x="702.0" y="60.0" width="150.0" height="70" rx="12"/>
-<text class="t" x="777.0" y="92.0" text-anchor="middle">Your repo</text>
-<text class="s" x="777.0" y="111.0" text-anchor="middle">safe commits only</text>
-<rect class="node" x="702.0" y="144.0" width="150.0" height="70" rx="12"/>
-<text class="t" x="777.0" y="176.0" text-anchor="middle">Lessons</text>
-<text class="s" x="777.0" y="195.0" text-anchor="middle">docs/agents/</text>
-<path class="ln" d="M184.0 137.0H236.7" marker-end="url(#a)"/>
-<text class="lbl" x="210.3" y="129.0" text-anchor="middle">tasks</text>
-<path class="ln" d="M410.5 137.0H463.2" marker-end="url(#a)" marker-start="url(#a)"/>
-<text class="lbl" x="436.8" y="129.0" text-anchor="middle">hooks</text>
-<path class="ln" d="M643.3 116.0H696.0" marker-end="url(#a)"/>
-<text class="lbl" x="669.7" y="108.0" text-anchor="middle">guards</text>
-<path class="ln" d="M643.3 158.0H696.0" marker-end="url(#a)" marker-start="url(#a)"/>
-<text class="lbl" x="669.7" y="150.0" text-anchor="middle">learns</text>
-<text class="row" x="28" y="262">A LESSON&#x27;S LIFE</text>
-<g class="red"><rect x="28.0" y="282" width="83.7" height="30" rx="15"/><text class="p" x="69.8" y="302" text-anchor="middle">Mistake</text></g>
-<path class="ln" d="M121.7 297.0H210.7" marker-end="url(#a)"/>
-<text class="lbl" x="166.2" y="323.0" text-anchor="middle">recorded</text>
-<g class="amber"><rect x="220.7" y="282" width="60.7" height="30" rx="15"/><text class="p" x="251.1" y="302" text-anchor="middle">Rule</text></g>
-<path class="ln" d="M291.4 297.0H380.5" marker-end="url(#a)"/>
-<text class="lbl" x="336.0" y="323.0" text-anchor="middle">fits again</text>
-<g class="blue"><rect x="390.5" y="282" width="68.3" height="30" rx="15"/><text class="p" x="424.7" y="302" text-anchor="middle">Found</text></g>
-<path class="ln" d="M468.8 297.0H557.9" marker-end="url(#a)"/>
-<text class="lbl" x="513.4" y="323.0" text-anchor="middle">repeats</text>
-<g class="purple"><rect x="567.9" y="282" width="91.4" height="30" rx="15"/><text class="p" x="613.6" y="302" text-anchor="middle">Promoted</text></g>
-<path class="ln" d="M669.3 297.0H758.3" marker-end="url(#a)"/>
-<text class="lbl" x="713.8" y="323.0" text-anchor="middle">eval case</text>
-<g class="green"><rect x="768.3" y="282" width="83.7" height="30" rx="15"/><text class="p" x="810.2" y="302" text-anchor="middle">Checked</text></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 660" width="1120" height="660" role="img" aria-label="agent-steddy in a Claude Code session. You give a task and get a report. The main session gets facts. It gets a short description at the start, the meter line on each prompt and turn, and the lessons skill when it fits. A subagent gets a frame. The agent guard checks it, and the start hook gives it the seven gates. The write fence keeps it in its paths, and the stop check looks at its ports. The walls deny or ask about risky commands. At the end, record finish runs the verify command and merges the branch without pushing. Lessons and records stay in docs/agents, and the local state stays in .git/agent-steddy.">
+<title>agent-steddy in a Claude Code session. You give a task and get a report. The main session gets facts. It gets a short description at the start, the meter line on each prompt and turn, and the lessons skill when it fits. A subagent gets a frame. The agent guard checks it, and the start hook gives it the seven gates. The write fence keeps it in its paths, and the stop check looks at its ports. The walls deny or ask about risky commands. At the end, record finish runs the verify command and merges the branch without pushing. Lessons and records stay in docs/agents, and the local state stays in .git/agent-steddy.</title>
+<style>svg{--bg:#FCFCFA;--ink:#1F1E1D;--ink2:#5F5E5A;--line:#D3D1C7;
+--gray-f:#F1EFE8;--gray-s:#B4B2A9;--gray-t:#2C2C2A;--gray-u:#5F5E5A;
+--purple-f:#EEEDFE;--purple-s:#7F77DD;--purple-t:#3C3489;--purple-u:#534AB7;
+--teal-f:#E1F5EE;--teal-s:#1D9E75;--teal-t:#085041;--teal-u:#0F6E56;
+--blue-f:#E6F1FB;--blue-s:#378ADD;--blue-t:#0C447C;--blue-u:#185FA5;
+--coral-f:#FAECE7;--coral-s:#D85A30;--coral-t:#712B13;--coral-u:#993C1D;
+--amber-f:#FAEEDA;--amber-s:#BA7517;--amber-t:#633806;--amber-u:#854F0B;
+--green-f:#EAF3DE;--green-s:#639922;--green-t:#27500A;--green-u:#3B6D11;
+--neutral-f:#FFFFFF;--neutral-s:#D3D1C7;--neutral-t:#1F1E1D;--neutral-u:#5F5E5A;}
+@media (prefers-color-scheme: dark){svg{--bg:#1F1E1D;--ink:#F1EFE8;--ink2:#B4B2A9;--line:#4A4945;
+--gray-f:#2C2C2A;--gray-s:#5F5E5A;--gray-t:#F1EFE8;--gray-u:#B4B2A9;
+--purple-f:#26215C;--purple-s:#534AB7;--purple-t:#CECBF6;--purple-u:#AFA9EC;
+--teal-f:#04342C;--teal-s:#0F6E56;--teal-t:#9FE1CB;--teal-u:#5DCAA5;
+--blue-f:#042C53;--blue-s:#185FA5;--blue-t:#B5D4F4;--blue-u:#85B7EB;
+--coral-f:#4A1B0C;--coral-s:#993C1D;--coral-t:#F5C4B3;--coral-u:#F0997B;
+--amber-f:#412402;--amber-s:#854F0B;--amber-t:#FAC775;--amber-u:#EF9F27;
+--green-f:#173404;--green-s:#3B6D11;--green-t:#C0DD97;--green-u:#97C459;
+--neutral-f:#262624;--neutral-s:#4A4945;--neutral-t:#F1EFE8;--neutral-u:#B4B2A9;}}
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
+.bg{fill:var(--bg)}
+.frm{fill:none;stroke:var(--ink2);stroke-width:1.1} .frm.d{stroke-dasharray:5 4}
+.gt{fill:var(--ink2);font-size:13px} .ft{fill:var(--ink);font-size:16px;font-weight:600} .lb{fill:var(--ink2);font-size:12px}
+.e{fill:none;stroke:var(--ink2);stroke-width:1.5} .e.dash{stroke-dasharray:6 5} .hd{fill:none;stroke:var(--ink2);stroke-width:1.5}
+.pp{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round} .pt{fill:var(--ink);font-size:16px;font-weight:600} .ps{fill:var(--ink2);font-size:12px}
+.box{stroke-width:1.2}</style>
+<defs><marker id="hd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="hd" d="M1 1 L9 5 L1 9"/></marker></defs>
+<rect class="bg" x="0" y="0" width="1120" height="660" rx="16"/>
+<rect class="frm" x="176" y="16" width="770" height="630" rx="12"/>
+<rect class="frm d" x="196" y="124" width="650" height="108" rx="12"/>
+<text x="208" y="142" class="gt" text-anchor="start">Facts for the main session</text>
+<rect class="frm d" x="196" y="252" width="650" height="108" rx="12"/>
+<text x="208" y="270" class="gt" text-anchor="start">A frame for each subagent</text>
+<rect class="frm d" x="196" y="380" width="720" height="96" rx="12"/>
+<text x="904" y="398" class="gt" text-anchor="end">One outcome gate</text>
+<rect class="frm" x="976" y="124" width="128" height="376" rx="12"/>
+<text x="988" y="142" class="gt" text-anchor="start">Your repo</text>
+<text x="430" y="44" class="ft" text-anchor="middle">agent-steddy · in your Claude Code session</text>
+<path class="e" d="M146 184 L214 184" marker-end="url(#hd)"/>
+<path class="e" d="M396 184 L424 184" marker-end="url(#hd)"/>
+<path class="e" d="M356 312 L374 312" marker-end="url(#hd)"/>
+<path class="e" d="M526 312 L544 312" marker-end="url(#hd)"/>
+<path class="e" d="M676 312 L694 312" marker-end="url(#hd)"/>
+<path class="e" d="M916 291 L989 291" marker-end="url(#hd)"/>
+<path class="e" d="M416 436 L454 436" marker-end="url(#hd)"/>
+<path class="e" d="M656 436 L694 436" marker-end="url(#hd)"/>
+<path class="e" d="M896 436 L989 436" marker-end="url(#hd)"/>
+<path class="e" d="M796 462 L796 486 L81 486 L81 458" marker-end="url(#hd)"/>
+<text x="170" y="176" class="lb" text-anchor="middle">task</text>
+<text x="952" y="281" class="lb" text-anchor="middle">deny, ask</text>
+<text x="952" y="426" class="lb" text-anchor="middle">merge</text>
+<text x="480" y="494" class="lb" text-anchor="middle">report</text>
+<rect class="box" x="16" y="124" width="130" height="376" rx="14" fill="none" stroke="var(--ink2)"/><g class="pp"><circle cx="81.0" cy="142" r="8"/><path d="M81.0 150 L81.0 168 M70.0 156 L92.0 156 M81.0 168 L72.0 182 M81.0 168 L90.0 182"/></g><text x="81.0" y="204" text-anchor="middle" class="pt">You</text><text x="81.0" y="221" text-anchor="middle" class="ps">give tasks, review</text>
+<rect class="box" x="31" y="400" width="100" height="56" rx="10" fill="var(--amber-f)" stroke="var(--amber-s)"/><text x="81.0" y="424.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--amber-t)">Report</text><text x="81.0" y="442.0" text-anchor="middle" font-size="12" fill="var(--amber-u)">evidence, open</text>
+<rect class="box" x="196" y="64" width="720" height="50" rx="10" fill="var(--gray-f)" stroke="var(--gray-s)"/><text x="556.0" y="85.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--gray-t)">Claude Code</text><text x="556.0" y="103.0" text-anchor="middle" font-size="12" fill="var(--gray-u)">main session and subagents · tools · skills</text>
+<rect class="box" x="216" y="156" width="180" height="56" rx="10" fill="var(--neutral-f)" stroke="var(--neutral-s)"/><text x="306.0" y="180.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--neutral-t)">session start</text><text x="306.0" y="198.0" text-anchor="middle" font-size="12" fill="var(--neutral-u)">a short description</text>
+<rect class="box" x="426" y="156" width="180" height="56" rx="10" fill="var(--blue-f)" stroke="var(--blue-s)"/><text x="516.0" y="180.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--blue-t)">meter</text><text x="516.0" y="198.0" text-anchor="middle" font-size="12" fill="var(--blue-u)">each prompt and turn</text>
+<rect class="box" x="636" y="156" width="190" height="56" rx="10" fill="var(--purple-f)" stroke="var(--purple-s)"/><text x="731.0" y="180.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--purple-t)">lessons skill</text><text x="731.0" y="198.0" text-anchor="middle" font-size="12" fill="var(--purple-u)">pulled when it fits</text>
+<rect class="box" x="216" y="284" width="140" height="56" rx="10" fill="var(--neutral-f)" stroke="var(--neutral-s)"/><text x="286.0" y="308.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--neutral-t)">agent guard</text><text x="286.0" y="326.0" text-anchor="middle" font-size="12" fill="var(--neutral-u)">type and model</text>
+<rect class="box" x="376" y="284" width="150" height="56" rx="10" fill="var(--teal-f)" stroke="var(--teal-s)"/><text x="451.0" y="308.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--teal-t)">start hook</text><text x="451.0" y="326.0" text-anchor="middle" font-size="12" fill="var(--teal-u)">the seven gates</text>
+<rect class="box" x="546" y="284" width="130" height="56" rx="10" fill="var(--neutral-f)" stroke="var(--neutral-s)"/><text x="611.0" y="308.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--neutral-t)">write fence</text><text x="611.0" y="326.0" text-anchor="middle" font-size="12" fill="var(--neutral-u)">its own paths</text>
+<rect class="box" x="696" y="284" width="130" height="56" rx="10" fill="var(--neutral-f)" stroke="var(--neutral-s)"/><text x="761.0" y="308.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--neutral-t)">stop check</text><text x="761.0" y="326.0" text-anchor="middle" font-size="12" fill="var(--neutral-u)">ports, once</text>
+<rect class="box" x="866" y="124" width="50" height="236" rx="10" fill="var(--coral-f)" stroke="var(--coral-s)"/><text x="891.0" y="242.0" dy="5" transform="rotate(90 891.0 242.0)" text-anchor="middle" font-size="16" font-weight="600" fill="var(--coral-t)">walls</text>
+<rect class="box" x="216" y="410" width="200" height="52" rx="10" fill="var(--neutral-f)" stroke="var(--neutral-s)"/><text x="316.0" y="432.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--neutral-t)">finish skill</text><text x="316.0" y="450.0" text-anchor="middle" font-size="12" fill="var(--neutral-u)">when the task ends</text>
+<rect class="box" x="456" y="410" width="200" height="52" rx="10" fill="var(--amber-f)" stroke="var(--amber-s)"/><text x="556.0" y="432.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--amber-t)">verify command</text><text x="556.0" y="450.0" text-anchor="middle" font-size="12" fill="var(--amber-u)">tests and lint</text>
+<rect class="box" x="696" y="410" width="200" height="52" rx="10" fill="var(--green-f)" stroke="var(--green-s)"/><text x="796.0" y="432.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--green-t)">record finish</text><text x="796.0" y="450.0" text-anchor="middle" font-size="12" fill="var(--green-u)">merge, never push</text>
+<rect class="box" x="991" y="263" width="98" height="56" rx="10" fill="var(--coral-f)" stroke="var(--coral-s)"/><text x="1040.0" y="287.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--coral-t)">blocked</text><text x="1040.0" y="305.0" text-anchor="middle" font-size="12" fill="var(--coral-u)">with a reason</text>
+<rect class="box" x="991" y="408" width="98" height="56" rx="10" fill="var(--green-f)" stroke="var(--green-s)"/><text x="1040.0" y="432.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--green-t)">branch</text><text x="1040.0" y="450.0" text-anchor="middle" font-size="12" fill="var(--green-u)">verified</text>
+<rect class="box" x="380" y="506" width="380" height="26" rx="6" fill="var(--gray-f)" stroke="var(--gray-s)"/><text x="570.0" y="524.0" text-anchor="middle" font-size="12" font-weight="600" fill="var(--gray-t)">learning loop: recorded, found, promoted, checked</text>
+<rect class="box" x="196" y="544" width="720" height="50" rx="10" fill="var(--gray-f)" stroke="var(--gray-s)"/><text x="556.0" y="565.0" text-anchor="middle" font-size="15" font-weight="600" fill="var(--gray-t)">lessons and records (docs/agents)</text><text x="556.0" y="583.0" text-anchor="middle" font-size="12" fill="var(--gray-u)">rules · walls · guard cases · decisions · metrics</text>
+<rect class="box" x="196" y="604" width="720" height="34" rx="6" fill="var(--gray-f)" stroke="var(--gray-s)"/><text x="556.0" y="626.0" text-anchor="middle" font-size="12" font-weight="600" fill="var(--gray-t)">local state (.git/agent-steddy): task clock · command times · resume notes</text>
 </svg>

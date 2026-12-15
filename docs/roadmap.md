@@ -41,6 +41,7 @@ A new session picks up at the first unticked step.
 - Checked in a live Claude Code session on 2026-10-29 (Haiku): the plugin skills load as `agent-steddy:gates` and `agent-steddy:finish`, and the gates description is enough for the agent to say what the skill covers.
 - Decided 2026-10-29: the two diagrams in `docs/diagrams/` are drawn from the JSON specs beside them.
   Change the JSON and redraw, never the SVG by hand; `tests/test_diagrams.py` keeps each spec, its SVG and the README alt text equal.
+- Decided 2026-12-15: one diagram, `docs/diagrams/architecture.json`, drawn in the liveview style of the farm dashboards. It replaces the flow diagram, and the reference page tells the flow in text.
 - Decided 2026-10-29: `examples/acme` is the config, four agents and their role cards, with no product code and no Makefile.
   Its demo deny rule uses a made-up command (`acme-cli config push`), and `tests/test_example_project.py` runs the real hooks and the command against it.
 - Checked 2026-10-30 for step 8: the repo is its own marketplace.
@@ -127,7 +128,7 @@ A new session picks up at the first unticked step.
   That is why `--bare` exists and the config reference says a rule like this needs a machine check.
 - Seen 2026-11-05 while committing step 12: `python3 -I -m unittest ... | tail -1 && git commit ...` committed after the test printed `FAILED`, because the pipe gave `tail`'s status, the same failure as the rule above; the committed tree was then tested on its own in a worktree (444 tests, exit 0).
   A built-in Bash rule for a check piped into another command before a commit became step 13.
-- Not checked yet: that an agent writes good When lines and runs `lessons find` at gate 2 on its own, and a judged case on a rule of judgment (wording, design) where a model has a steady bias; the flow diagram does not show the recall lines of the gate reminder yet.
+- Not checked yet: that an agent writes good When lines and runs `lessons find` at gate 2 on its own, and a judged case on a rule of judgment (wording, design) where a model has a steady bias; the diagram does not show the recall lines of the gate reminder yet.
 - Decided 2026-11-05 for step 13: `pipe-before-commit` denies a pipeline chained with `&&` to a later `git commit` in one `&&` chain, unless `set ... pipefail` came before it in the line or the `-c` shell was started with it.
   It reads the separators, so `split` became `pieces`, which keeps the text that ends each command, and every built-in rule test now takes the line as well as the commands.
   It does not look at what the pipeline runs, so `git log | head && git commit` is denied too; the reason names the fix, and an agent rewrites the line.

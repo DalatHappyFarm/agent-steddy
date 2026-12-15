@@ -3,12 +3,16 @@
 A Claude Code plugin that keeps your AI coding agents safe, gives them the facts of their work, and helps them learn from their mistakes.
 
 <!-- diagram source: docs/diagrams/architecture.json -->
-![agent-steddy sits between your Claude Code agents and your repo:
-its hooks give the main agent facts, give subagents the gates,
-block risky git commands and secret reads, and keep what the agents learn in docs/agents.
-A lesson's life: a mistake is recorded as a rule,
-the rule is found when its situation comes back,
-promoted to a role card, the walls or a guard when it repeats, and checked by an eval case.](docs/diagrams/architecture.svg)
+![agent-steddy in a Claude Code session.
+You give a task and get a report.
+The main session gets facts.
+It gets a short description at the start, the meter line on each prompt and turn, and the lessons skill when it fits.
+A subagent gets a frame.
+The agent guard checks it, and the start hook gives it the seven gates.
+The write fence keeps it in its paths, and the stop check looks at its ports.
+The walls deny or ask about risky commands.
+At the end, record finish runs the verify command and merges the branch without pushing.
+Lessons and records stay in docs/agents, and the local state stays in .git/agent-steddy.](docs/diagrams/architecture.svg)
 
 > Status: version 0.8.0, early.
 > Claude Code only; it needs `python3` 3.9 or later and `git`.

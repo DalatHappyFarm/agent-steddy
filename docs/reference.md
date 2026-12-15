@@ -6,8 +6,7 @@ Start with the [README](../README.md) for what agent-steddy is and how to set it
 
 ## How a task flows
 
-<!-- diagram source: docs/diagrams/flow.json -->
-![agent-steddy: the main session gets facts, a subagent gets the seven gates, and the walls hold for both.
+The [README](../README.md) shows the whole plugin in one diagram.
 At the start of a session the main agent gets a short description of the kit.
 Each prompt, and each turn that used tools, brings the meter line of facts.
 The Bash hooks check, time and scan every command.
@@ -15,7 +14,7 @@ When the main agent delegates work, the agent guard checks the subagent, and the
 The write fence keeps the subagent inside its paths, and the stop check blocks once when a dev port is still listening.
 A guided agent passes one task through seven gates: Intake, Recall, Shape, Act, Prove, Record and Deliver.
 At the end the finish skill records the decisions, a retro and a metrics line.
-Then record finish verifies the branch and merges it without pushing.](diagrams/flow.svg)
+Then record finish verifies the branch and merges it without pushing.
 
 A guided agent passes every task through the same seven gates, from a one-line fix to a new feature.
 The [gates skill](../skills/gates/SKILL.md) says what each gate asks for.

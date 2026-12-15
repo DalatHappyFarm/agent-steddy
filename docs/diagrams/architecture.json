@@ -1,108 +1,292 @@
 {
-  "title": "agent-steddy sits between your Claude Code agents and your repo: its hooks give the main agent facts, give subagents the gates, block risky git commands and secret reads, and keep what the agents learn in docs/agents. A lesson's life: a mistake is recorded as a rule, the rule is found when its situation comes back, promoted to a role card, the walls or a guard when it repeats, and checked by an eval case.",
-  "width": 880,
-  "theme": {
-    "light": {
-      "hub": "#8C8F97"
+  "title": "agent-steddy in a Claude Code session. You give a task and get a report. The main session gets facts. It gets a short description at the start, the meter line on each prompt and turn, and the lessons skill when it fits. A subagent gets a frame. The agent guard checks it, and the start hook gives it the seven gates. The write fence keeps it in its paths, and the stop check looks at its ports. The walls deny or ask about risky commands. At the end, record finish runs the verify command and merges the branch without pushing. Lessons and records stay in docs/agents, and the local state stays in .git/agent-steddy.",
+  "viewBox": "0 0 1120 660",
+  "heading": "agent-steddy · in your Claude Code session",
+  "headingX": 430,
+  "headingY": 44,
+  "frames": [
+    {
+      "x": 176,
+      "y": 16,
+      "w": 770,
+      "h": 630
     },
-    "dark": {
-      "hub": "#7E8188"
+    {
+      "x": 196,
+      "y": 124,
+      "w": 650,
+      "h": 108,
+      "dashed": true,
+      "title": "Facts for the main session"
+    },
+    {
+      "x": 196,
+      "y": 252,
+      "w": 650,
+      "h": 108,
+      "dashed": true,
+      "title": "A frame for each subagent"
+    },
+    {
+      "x": 196,
+      "y": 380,
+      "w": 720,
+      "h": 96,
+      "dashed": true,
+      "title": "One outcome gate",
+      "right": true
+    },
+    {
+      "x": 976,
+      "y": 124,
+      "w": 128,
+      "h": 376,
+      "title": "Your repo"
     }
-  },
-  "sections": [
+  ],
+  "labels": [
+    [
+      170,
+      176,
+      "task"
+    ],
+    [
+      952,
+      281,
+      "deny, ask"
+    ],
+    [
+      952,
+      426,
+      "merge"
+    ],
+    [
+      480,
+      494,
+      "report"
+    ]
+  ],
+  "nodes": [
     {
-      "label": "How it fits",
-      "columns": [
-        [
-          {
-            "id": "you",
-            "title": "You",
-            "sub": "give tasks, review"
-          }
-        ],
-        [
-          {
-            "id": "agents",
-            "title": "Claude Code",
-            "sub": "main agent, subagents"
-          }
-        ],
-        [
-          {
-            "id": "hub",
-            "title": "agent-steddy",
-            "sub": "plugin in your project",
-            "hub": true
-          }
-        ],
-        [
-          {
-            "id": "repo",
-            "title": "Your repo",
-            "sub": "safe commits only"
-          },
-          {
-            "id": "lessons",
-            "title": "Lessons",
-            "sub": "docs/agents/"
-          }
-        ]
-      ],
-      "edges": [
-        {
-          "from": "you",
-          "to": "agents",
-          "label": "tasks"
-        },
-        {
-          "from": "agents",
-          "to": "hub",
-          "label": "hooks",
-          "both": true
-        },
-        {
-          "from": "hub",
-          "to": "repo",
-          "label": "guards"
-        },
-        {
-          "from": "hub",
-          "to": "lessons",
-          "label": "learns",
-          "both": true
-        }
-      ]
+      "id": "you",
+      "x": 16,
+      "y": 124,
+      "w": 130,
+      "h": 376,
+      "actor": true,
+      "title": "You",
+      "sub": "give tasks, review"
     },
     {
-      "label": "A lesson's life",
-      "items": [
-        {
-          "label": "Mistake",
-          "tone": "red"
-        },
-        {
-          "label": "Rule",
-          "tone": "amber"
-        },
-        {
-          "label": "Found",
-          "tone": "blue"
-        },
-        {
-          "label": "Promoted",
-          "tone": "purple"
-        },
-        {
-          "label": "Checked",
-          "tone": "green"
-        }
-      ],
-      "captions": [
-        "recorded",
-        "fits again",
-        "repeats",
-        "eval case"
-      ]
+      "id": "report",
+      "x": 31,
+      "y": 400,
+      "w": 100,
+      "h": 56,
+      "tone": "amber",
+      "title": "Report",
+      "sub": "evidence, open"
+    },
+    {
+      "id": "claude",
+      "x": 196,
+      "y": 64,
+      "w": 720,
+      "h": 50,
+      "tone": "gray",
+      "title": "Claude Code",
+      "sub": "main session and subagents · tools · skills"
+    },
+    {
+      "id": "start",
+      "x": 216,
+      "y": 156,
+      "w": 180,
+      "h": 56,
+      "tone": "neutral",
+      "title": "session start",
+      "sub": "a short description"
+    },
+    {
+      "id": "meter",
+      "x": 426,
+      "y": 156,
+      "w": 180,
+      "h": 56,
+      "tone": "blue",
+      "title": "meter",
+      "sub": "each prompt and turn"
+    },
+    {
+      "id": "lessons",
+      "x": 636,
+      "y": 156,
+      "w": 190,
+      "h": 56,
+      "tone": "purple",
+      "title": "lessons skill",
+      "sub": "pulled when it fits"
+    },
+    {
+      "id": "aguard",
+      "x": 216,
+      "y": 284,
+      "w": 140,
+      "h": 56,
+      "tone": "neutral",
+      "title": "agent guard",
+      "sub": "type and model"
+    },
+    {
+      "id": "gates",
+      "x": 376,
+      "y": 284,
+      "w": 150,
+      "h": 56,
+      "tone": "teal",
+      "title": "start hook",
+      "sub": "the seven gates"
+    },
+    {
+      "id": "fence",
+      "x": 546,
+      "y": 284,
+      "w": 130,
+      "h": 56,
+      "tone": "neutral",
+      "title": "write fence",
+      "sub": "its own paths"
+    },
+    {
+      "id": "stop",
+      "x": 696,
+      "y": 284,
+      "w": 130,
+      "h": 56,
+      "tone": "neutral",
+      "title": "stop check",
+      "sub": "ports, once"
+    },
+    {
+      "id": "walls",
+      "x": 866,
+      "y": 124,
+      "w": 50,
+      "h": 236,
+      "tone": "coral",
+      "vertical": "walls"
+    },
+    {
+      "id": "finish",
+      "x": 216,
+      "y": 410,
+      "w": 200,
+      "h": 52,
+      "tone": "neutral",
+      "title": "finish skill",
+      "sub": "when the task ends"
+    },
+    {
+      "id": "verify",
+      "x": 456,
+      "y": 410,
+      "w": 200,
+      "h": 52,
+      "tone": "amber",
+      "title": "verify command",
+      "sub": "tests and lint"
+    },
+    {
+      "id": "merge",
+      "x": 696,
+      "y": 410,
+      "w": 200,
+      "h": 52,
+      "tone": "green",
+      "title": "record finish",
+      "sub": "merge, never push"
+    },
+    {
+      "id": "denied",
+      "x": 991,
+      "y": 263,
+      "w": 98,
+      "h": 56,
+      "tone": "coral",
+      "title": "blocked",
+      "sub": "with a reason"
+    },
+    {
+      "id": "branch",
+      "x": 991,
+      "y": 408,
+      "w": 98,
+      "h": 56,
+      "tone": "green",
+      "title": "branch",
+      "sub": "verified"
+    },
+    {
+      "id": "loop",
+      "x": 380,
+      "y": 506,
+      "w": 380,
+      "h": 26,
+      "tone": "gray",
+      "title": "learning loop: recorded, found, promoted, checked",
+      "small": true
+    },
+    {
+      "id": "records",
+      "x": 196,
+      "y": 544,
+      "w": 720,
+      "h": 50,
+      "tone": "gray",
+      "title": "lessons and records (docs/agents)",
+      "sub": "rules · walls · guard cases · decisions · metrics"
+    },
+    {
+      "id": "state",
+      "x": 196,
+      "y": 604,
+      "w": 720,
+      "h": 34,
+      "tone": "gray",
+      "title": "local state (.git/agent-steddy): task clock · command times · resume notes",
+      "small": true
+    }
+  ],
+  "edges": [
+    {
+      "d": "M146 184 L214 184"
+    },
+    {
+      "d": "M396 184 L424 184"
+    },
+    {
+      "d": "M356 312 L374 312"
+    },
+    {
+      "d": "M526 312 L544 312"
+    },
+    {
+      "d": "M676 312 L694 312"
+    },
+    {
+      "d": "M916 291 L989 291"
+    },
+    {
+      "d": "M416 436 L454 436"
+    },
+    {
+      "d": "M656 436 L694 436"
+    },
+    {
+      "d": "M896 436 L989 436"
+    },
+    {
+      "d": "M796 462 L796 486 L81 486 L81 458"
     }
   ]
 }
