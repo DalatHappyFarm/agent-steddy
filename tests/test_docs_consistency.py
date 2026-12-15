@@ -471,8 +471,8 @@ class OpenClock(unittest.TestCase):
         line = metrics.OPEN_CLOCK_MINUTES
         for relative, phrases in [
             ("skills/finish/SKILL.md", [f"When the clock has run more than {line} minutes", "refuses without `--minutes`: it exits 2, writes nothing and keeps the clock", "`--minutes <active minutes>`, your honest estimate"]),
-            ("skills/gates/SKILL.md", [f"a clock that ran more than {line} minutes was left open over a break, so the command refuses it the same way", "`--minutes <active minutes>`",
-                                       f"with the rows over {line} minutes listed below it as a clock left open", "median minutes by size"]),
+            ("skills/gates/SKILL.md", [f"clock that ran more than {line} minutes stayed open over a break, so the command refuses it the same way", "`--minutes <active minutes>`",
+                                       f"the report lists the rows over {line} minutes as a clock left open", "median minutes by size"]),
             ("docs/reference.md", [f"a clock that ran more than {line} minutes, a working day: `--minutes <active minutes>` is then required", f"with the rows over {line} minutes listed below as a clock left open"]),
             ("docs/config.md", ["Exit 2 also covers a `metrics log` without `--minutes` of a clock that ran more than a working day."]),
         ]:
