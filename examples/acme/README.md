@@ -16,13 +16,28 @@ The config sets these rules:
 
 - Only agent types that match `acme-*` start, and each runs on the model its file names: `sonnet`, except `acme-docs` on `haiku`.
 - `acme-auditor` writes only under `docs/reviews/`.
-- Every `acme-*` hand-back must name a status (`PASS`, `ISSUES` or `BLOCKED`), a verification level, a retro line and a resources line, or it is blocked once; each agent file ends with the hand-back block that carries all four.
-- An `acme-*` agent that stops while something listens on port 4310 (the dev server) or on 9330 to 9339 (the headless browser) is blocked once too, in the same block as a missing hand-back item; `resources.hint` tells it what to stop.
-- `git push`, `make deploy` and `make deploy-web` need the owner's confirmation when a subagent runs them, `npm publish` and `pnpm publish` always do, and `acme-cli config push` is denied.
-- The resume notes of `agent-steddy pause` stay in the local state, since `resume.folder` is `null`; set it to a folder such as `docs/agents/resume` to keep them in the repo.
-- The premise nudge stays on: `nudges.premise` is `true`, which is the default, so a command that fails twice in a row in a session gets the line that says to test the premise.
-- The prompt hook adds the recorded rules that match each prompt, since `recall.prompt` is `true`, the default.
-- The records go to `docs/agents/`, which does not exist until the first `agent-steddy record` or `agent-steddy metrics log` creates it; a rule promoted with `agent-steddy lessons promote` goes into a card of `docs/agents/roles/`, or into `docs/agents/walls.md` with `--to walls`.
+- The config lists no `handback.required` item, so the check does not look at the text of a hand-back.
+  Each agent file still ends with the four-line hand-back block (status, verification level, resources and retro).
+  The block is a frame that helps a weaker model.
+- The stop check blocks an `acme-*` agent once when the agent stops while something still listens on a dev port.
+  The ports are 4310 (the dev server) and 9330 to 9339 (the headless browser).
+  This works because `handback.agents` is `["acme-*"]`.
+  `resources.hint` tells the agent what to stop.
+- When a subagent runs `git push`, `make deploy` or `make deploy-web`, the owner must confirm the command.
+  The owner must always confirm `npm publish` and `pnpm publish`.
+  The guard denies `acme-cli config push`.
+- The resume notes of `agent-steddy pause` stay in the local state, because `resume.folder` is `null`.
+  To keep the notes in the repo, set `resume.folder` to a folder such as `docs/agents/resume`.
+- The premise nudge stays on, because `nudges.premise` is `true`, which is the default.
+  A command that fails twice in a row in a session gets the line that says to test the premise.
+- The main session runs on the defaults.
+  `reminder.enabled` and `recall.prompt` are `false`, so the prompt hook adds only the meter line (`meter.enabled`, `true` by default).
+  To guide the main session with the gates and the recorded rules that match the prompt, set `reminder.enabled` and `recall.prompt` to `true`.
+- Every `acme-*` subagent starts with the seven gates in its context, because `guided.agents` is `["*"]` by default.
+  The built-in `Explore` and `Plan` agents get nothing.
+- The records go to `docs/agents/`.
+  That folder does not exist until the first `agent-steddy record` or `agent-steddy metrics log` creates it.
+  `agent-steddy lessons promote` puts a rule into a card of `docs/agents/roles/`, or into `docs/agents/walls.md` with `--to walls`.
 
 The config names `make verify` as the verify command; the example has no Makefile because it has no product code.
 To try it, copy this folder somewhere else, make the copy a git repo, and start `claude --plugin-dir <path to agent-steddy>` in it.

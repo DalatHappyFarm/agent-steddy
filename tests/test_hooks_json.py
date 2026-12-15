@@ -16,6 +16,8 @@ WIRING = [
     ("PostToolUseFailure", "Bash", "tool_timing.py", "fail", ["Bash"], ["Write", "Read"]),
     ("SessionStart", None, "session_start.py", "", [], []),
     ("UserPromptSubmit", None, "gate_reminder.py", "", [], []),
+    ("PostToolBatch", None, "turn_meter.py", "", [], []),
+    ("SubagentStart", None, "subagent_start.py", "", [], []),
     ("SubagentStop", None, "stop_check.py", "", [], []),
 ]
 

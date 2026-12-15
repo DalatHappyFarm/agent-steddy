@@ -1,6 +1,6 @@
 """The docs that teach the method (the skills, the templates, the README and the reference) must agree with the code they name.
 
-Fourteen checks: every skill has a name that matches its folder and a description, and every agent template has a name, a description and a model;
+Twenty checks: every skill has a name that matches its folder and a description, and every agent template has a name, a description and a model;
 every `agent-steddy <group> <sub>` names a subcommand of scripts/cli.py, and every command that has no subcommand is in the reference and the config reference;
 every key of the config defaults has a row in the config reference;
 the README status line names the manifest's version;
@@ -28,16 +28,23 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from hook_runner import GUIDED_REQUIRED  # noqa: E402
 import cli  # noqa: E402
+import lessons  # noqa: E402
 import local_state  # noqa: E402
+import meter  # noqa: E402
 import metrics  # noqa: E402
 import project_config  # noqa: E402
 import session_marker  # noqa: E402
+import session_start  # noqa: E402
 import stop_check  # noqa: E402
+import subagent_start  # noqa: E402
 import tool_timing  # noqa: E402
 
 README = ROOT / "README.md"
 REFERENCE = ROOT / "docs" / "reference.md"
+CONFIG_DOC = ROOT / "docs" / "config.md"
 METHOD_DOCS = sorted([README, REFERENCE, *ROOT.glob("skills/**/*.md"), *ROOT.glob("templates/**/*.md")])
 
 
@@ -188,11 +195,11 @@ class MethodRules(unittest.TestCase):
             self.assertIn("The report ends with a Dropped section: how many candidate findings you dropped, and why.", text, relative)
 
 
-    def test_the_example_config_asks_for_the_default_status_item_first(self):
+    def test_the_default_hand_back_asks_for_no_item_and_the_guided_list_asks_for_the_status_item_first(self):
         example = json.loads((ROOT / "examples" / "acme" / ".claude" / "agent-steddy.json").read_text(encoding="utf-8"))
-        default = project_config.DEFAULTS["handback"]["required"]
-        self.assertEqual(default[0], {"id": "status", "pattern": r"\b(?:PASS|ISSUES|BLOCKED)\b", "hint": "a status: PASS, ISSUES or BLOCKED"})
-        self.assertEqual(example["handback"]["required"][:len(default)], default)
+        self.assertEqual(project_config.DEFAULTS["handback"]["required"], [])
+        self.assertNotIn("required", example["handback"])  # the example takes the default and keeps only its agents and its ports
+        self.assertEqual(GUIDED_REQUIRED[0], {"id": "status", "pattern": r"\b(?:PASS|ISSUES|BLOCKED)\b", "hint": "a status: PASS, ISSUES or BLOCKED"})
 
 
 class HandBackBlock(unittest.TestCase):
@@ -205,15 +212,20 @@ class HandBackBlock(unittest.TestCase):
     FILLED = "Status: ISSUES\nVerification: L2, ran make verify and saw 3 failures\nResources: kept the dev server on port 4310, the owner asked\nRetro: worked the brief / exposed a stale test / rule none"
     AGENTS = [*sorted(ROOT.glob("templates/agents/*.md")), *sorted(ROOT.glob("examples/acme/.claude/agents/*.md"))]
     BRIEF = ROOT / "templates" / "brief.md"
+    RESOURCES = {"id": "resources", "pattern": "(?i:resource|released|kept)", "hint": "a resources line (released or kept, and why)"}  # the fourth item of a guided project that checks ports
 
     def fences(self, path):
         return re.findall(r"```text\n(.*?)\n```", path.read_text(encoding="utf-8"), re.S)
 
     def configs(self):
-        """The default items, for any agent, and the example config's items, for an acme agent: (config, agent type, {item id: hint})."""
+        """The guided items, for any agent, and the guided items with the resources line, for an acme agent: (config, agent type, {item id: hint}).
+
+        The default asks for no item, so a guided project lists them (the four lines of the block are written for this list).
+        """
         example = json.loads((ROOT / "examples" / "acme" / ".claude" / "agent-steddy.json").read_text(encoding="utf-8"))
         example.pop("resources", None)  # the ports are probed for real, and this check is about the words of the block
-        return [({"handback": {"agents": ["*"]}}, "any-agent", {item["id"]: item["hint"] for item in project_config.DEFAULTS["handback"]["required"]}),
+        example["handback"]["required"] = [*GUIDED_REQUIRED, self.RESOURCES]
+        return [({"handback": {"agents": ["*"], "required": GUIDED_REQUIRED}}, "any-agent", {item["id"]: item["hint"] for item in GUIDED_REQUIRED}),
                 (example, "acme-web", {item["id"]: item["hint"] for item in example["handback"]["required"]})]
 
     def test_every_agent_template_example_agent_and_the_brief_end_with_the_same_four_lines(self):
@@ -228,7 +240,7 @@ class HandBackBlock(unittest.TestCase):
             self.assertNotIn("- Hand back in English", text, path.name)  # the walls no longer carry the old bullet
         self.assertEqual(self.fences(self.BRIEF)[-1].splitlines()[-4:], self.LINES)
         self.assertIn("Hand back in English, starting with these four lines, filled in (pick one status)", self.fences(self.BRIEF)[-1])
-        self.assertIn("only your last message reaches the orchestrator", self.fences(self.BRIEF)[-1])
+        self.assertIn("Only your last message reaches the orchestrator", self.fences(self.BRIEF)[-1])
 
     def blocks(self):
         """(file name, the block of that file as text) for every file that ends with one."""
@@ -245,7 +257,7 @@ class HandBackBlock(unittest.TestCase):
         return block.replace("PASS | ISSUES | BLOCKED", status).replace("L<0-5>", "L2").replace("<...>", "none").replace("<released, or kept and why>", "released the dev server") \
                     .replace("<what you ran and what you saw>", "ran make verify and saw it pass")
 
-    def test_each_block_passes_the_stop_check_as_it_is_and_filled_in_for_the_default_items_and_the_example_config(self):
+    def test_each_block_passes_the_stop_check_as_it_is_and_filled_in_for_the_guided_items_and_the_example_with_a_resources_line(self):
         for config, agent, items in self.configs():
             self.assertEqual(list(items)[:3], ["status", "verification", "retro"])
             self.assertIsNotNone(stop_check.judge({"agent_type": agent, "last_assistant_message": "Done."}, config))  # the check is on
@@ -260,7 +272,7 @@ class HandBackBlock(unittest.TestCase):
                 lines = block.splitlines()
                 for line, item in zip(lines, self.ITEMS):
                     if item not in items:
-                        continue  # the default items have no resources line
+                        continue  # the guided items without the resources line have none
                     reason = stop_check.judge({"agent_type": agent, "last_assistant_message": "\n".join(other for other in lines if other != line)}, config)
                     self.assertIn(items[item], reason or "", f"{agent}, {name}: without the {item} line")
                     for other in set(items) - {item}:
@@ -324,7 +336,7 @@ class PremiseNudge(unittest.TestCase):
         skill = squash((ROOT / "skills" / "gates" / "SKILL.md").read_text(encoding="utf-8"))
         self.assertIn("**Attack the premise.**", skill)  # the rule the nudge text names
         self.assertIn("The premise nudge points at this rule", skill)
-        self.assertTrue(tool_timing.NUDGE.endswith("(gates skill, attack the premise)."))
+        self.assertTrue(tool_timing.NUDGE.endswith("(gates skill: attack the premise)."))
 
     def test_the_example_config_names_the_switch(self):
         example = json.loads((ROOT / "examples" / "acme" / ".claude" / "agent-steddy.json").read_text(encoding="utf-8"))
@@ -459,10 +471,10 @@ class OpenClock(unittest.TestCase):
         line = metrics.OPEN_CLOCK_MINUTES
         for relative, phrases in [
             ("skills/finish/SKILL.md", [f"When the clock has run more than {line} minutes", "refuses without `--minutes`: it exits 2, writes nothing and keeps the clock", "`--minutes <active minutes>`, your honest estimate"]),
-            ("skills/gates/SKILL.md", [f"a clock that ran more than {line} minutes was left open over a break, so the command refuses it the same way", "`--minutes <active minutes>`",
-                                       f"with the rows over {line} minutes listed below it as a clock left open", "median minutes by size"]),
+            ("skills/gates/SKILL.md", [f"clock that ran more than {line} minutes stayed open over a break, so the command refuses it the same way", "`--minutes <active minutes>`",
+                                       f"the report lists the rows over {line} minutes as a clock left open", "median minutes by size"]),
             ("docs/reference.md", [f"a clock that ran more than {line} minutes, a working day: `--minutes <active minutes>` is then required", f"with the rows over {line} minutes listed below as a clock left open"]),
-            ("docs/config.md", ["a `metrics log` without `--minutes` of a clock that ran more than a working day) exit 2"]),
+            ("docs/config.md", ["Exit 2 also covers a `metrics log` without `--minutes` of a clock that ran more than a working day."]),
         ]:
             text = squash((ROOT / relative).read_text(encoding="utf-8"))
             for phrase in phrases:
@@ -493,11 +505,12 @@ class HooksLiveCheck(unittest.TestCase):
         self.assertLess(max(len(line) for line in prompt.splitlines()), 80)
         text = squash(prompt)
         self.assertIn("Change only .claude/, docs/agents/, CLAUDE.md and .gitignore, and ask me before you touch anything else.", text)
-        proof = text.split("5. ", 1)[1]
+        proof = text.split("6. ", 1)[1]
         self.assertIn("start a new Claude Code session", proof)
         self.assertIn("`agent-steddy metrics selftest` must say the hooks are live", proof)
         self.assertIn("`git stash` must come back denied by the hook", proof)
-        self.assertLess(text.index("4. Commit"), text.index("5. "))  # the proof comes after the commit, in the new session
+        self.assertLess(text.index("5. Commit"), text.index("6. "))  # the proof comes after the commit, in the new session
+        self.assertIn("3. Add the line @docs/agents/walls.md to CLAUDE.md", text)  # the walls reach the main session through CLAUDE.md, not a hook
         self.assertIn("Hooks load only when a session starts", squash(README.read_text(encoding="utf-8").split("## Install", 1)[1].split("## Set it up", 1)[0]))
 
     def test_the_state_files_the_hooks_table_and_the_template_readme_name_the_markers(self):
@@ -507,6 +520,106 @@ class HooksLiveCheck(unittest.TestCase):
         row = next(line for line in squash(REFERENCE.read_text(encoding="utf-8")).split(" | ") if line.startswith("Logs how long the command took"))
         self.assertIn("writes the marker of the session", row)
         self.assertIn("hooks load only when a session starts", squash((ROOT / "templates" / "README.md").read_text(encoding="utf-8")))
+
+
+class WallsNotGates(unittest.TestCase):
+    """What the kit tells the main session (facts) and a subagent (the gates), and where the docs say so."""
+
+    def config_doc(self):
+        return CONFIG_DOC.read_text(encoding="utf-8")
+
+    def test_the_config_reference_shows_the_meter_line_of_the_code_and_its_constants(self):
+        template = re.search(r"^ +(agent-steddy meter: .*)$", meter.__doc__, re.M).group(1)
+        self.assertIn(template, self.config_doc())  # the code block of the Meter section is the line of the module docstring
+        at = [template.index(part) for part in ("meter: context ", " | task ", " | bash this session: ", " | verify: ", " | branch ")]
+        self.assertEqual(at, sorted(at))  # the five parts, in this order
+        text = squash(self.config_doc())
+        self.assertIn(f"the last `CONTEXT_TAIL` bytes of the file ({meter.CONTEXT_TAIL // 1024 // 1024} MB)", text)
+        self.assertIn(f"`GIT_SECONDS` = {meter.GIT_SECONDS} seconds", text)
+        self.assertIn(f"The name is cut to {meter.NAME_CAP} characters.", text)
+        for key in meter.USAGE_KEYS:
+            self.assertIn(f"`{key}`", text)
+        self.assertEqual(project_config.DEFAULTS["meter"], {"enabled": True})
+        self.assertIn("`context_window.context_window_size`", text)
+        self.assertIn("`context 48k / 1000k tokens`", text)
+        self.assertIn("`scripts/turn_meter.py` runs on `PostToolBatch`", text)
+        self.assertIn("It prints nothing for a subagent, whose input carries an `agent_id`", text)
+        self.assertEqual(meter.window_of({"context_window": {"context_window_size": 1_000_000}}), 1_000_000)
+        source = (ROOT / "scripts" / "meter.py").read_text(encoding="utf-8")
+        for name in ("GIT_SECONDS", "NAME_CAP", "CONTEXT_TAIL"):  # each number is defined once and used by name
+            self.assertEqual(len(re.findall(rf"^{name} = ", source, re.M)), 1, name)
+
+    def test_the_config_reference_quotes_the_session_description_of_the_code(self):
+        text = squash(self.config_doc())
+        self.assertIn(squash(f"{session_start.DESCRIPTION} {session_start.FINISH.format(command='<verify command>')}"), text)
+        self.assertIn(f"a command longer than {session_start.COMMAND_CAP} characters is cut and ends with `...`", text)
+        self.assertLess(len(session_start.DESCRIPTION.split()), 70)  # the description is short
+        self.assertLess(len(session_start.description({"verifyCommand": "make verify"}).split()), 70)
+        for forbidden in ("gates skill", "walls"):  # Claude Code lists the skills itself, and CLAUDE.md imports the walls
+            self.assertNotIn(forbidden, session_start.description({"verifyCommand": "make verify"}).lower())
+
+    def test_the_docs_state_who_a_subagent_start_guides_and_the_limits_of_the_code(self):
+        text = squash(self.config_doc())
+        for name in subagent_start.BUILT_IN:
+            self.assertIn(f"`{name}`", text)
+        self.assertIn(f"`LIMIT` = {subagent_start.LIMIT:,} characters", text)
+        self.assertEqual(project_config.DEFAULTS["guided"], {"agents": ["*"]})
+        rows = dict(re.findall(r"^\| `([A-Za-z.]+)` \| ([^|]*) \|", self.config_doc(), re.M))
+        self.assertIn("`[\"*\"]`", rows["guided.agents"])
+        self.assertIn("`false`", rows["reminder.enabled"])
+        self.assertIn("`false`", rows["recall.prompt"])
+        reference = squash(REFERENCE.read_text(encoding="utf-8"))
+        for name in (*subagent_start.BUILT_IN, "SubagentStart", "`subagent_start.py`", "`guided.agents`"):
+            self.assertIn(name, reference)
+
+    def test_the_guided_hand_back_block_of_the_config_reference_is_the_list_the_tests_use(self):
+        section = self.config_doc().split("### Guided hand-back\n", 1)[1].split("\n## ", 1)[0]
+        block = json.loads(re.search(r"```json\n(.*?)\n```", section, re.S).group(1))
+        self.assertEqual(block["handback"]["required"], GUIDED_REQUIRED)
+        self.assertEqual(project_config.DEFAULTS["handback"]["required"], [])
+        fourth = json.loads(re.search(r"`(\{ \"id\": \"resources\".*?\})`", section).group(1))
+        self.assertEqual(fourth, HandBackBlock.RESOURCES)
+
+    def test_every_hook_script_is_in_the_reference_and_every_skill_is_in_the_reference_and_the_readme(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        scripts = {name for groups in hooks.values() for group in groups for hook in group["hooks"] for name in re.findall(r"scripts/(\w+\.py)", hook["command"])}
+        self.assertIn("subagent_start.py", scripts)
+        self.assertIn("turn_meter.py", scripts)
+        reference = REFERENCE.read_text(encoding="utf-8")
+        for name in scripts:
+            self.assertIn(f"`{name}`", reference, name)
+        for skill in sorted(path.parent.name for path in ROOT.glob("skills/*/SKILL.md")):
+            self.assertIn(f"skills/{skill}/SKILL.md", reference, skill)
+            self.assertIn(f"skills/{skill}/SKILL.md", README.read_text(encoding="utf-8"), skill)
+
+    def test_the_lessons_skill_is_short_names_its_three_moments_and_the_command(self):
+        path = ROOT / "skills" / "lessons" / "SKILL.md"
+        body = re.sub(r"\A---\n.*?\n---\n", "", path.read_text(encoding="utf-8"), flags=re.S)
+        self.assertLess(len(body.split()), 250)
+        description = frontmatter(path)["description"]
+        for moment in ("before a change that is not trivial", "after a command or an approach failed", "when the owner corrects you"):
+            self.assertIn(moment, description)
+            self.assertIn(moment, body)
+        self.assertIn('agent-steddy lessons find "<the goal and the plan>"', body)
+        self.assertIn("lessons skill", squash(self.config_doc()))
+
+    def test_the_gates_skill_says_it_is_the_playbook_of_guided_agents_and_briefs(self):
+        path = ROOT / "skills" / "gates" / "SKILL.md"
+        self.assertIn("playbook", frontmatter(path)["description"])
+        first = squash(path.read_text(encoding="utf-8").split("# Gates\n", 1)[1].split("\n\n", 1)[0])
+        for words in ("playbook for guided agents and for briefs", "`SubagentStart` hook", "main session is not required to walk the gates"):
+            self.assertIn(words, first)
+
+    def test_promote_to_a_guard_is_documented_in_the_config_reference_and_the_reference_and_the_method(self):
+        config = squash(self.config_doc())
+        for words in ("--to guard --pattern \"<command pattern>\"", "[promoted -> guard: <pattern>]", "`commands.deny`", "`records.guardCases`", "the guard does not deny"):
+            self.assertIn(words, config)
+        self.assertIn("`agent-steddy lessons promote <key> --to guard --pattern P", squash(REFERENCE.read_text(encoding="utf-8")))
+        self.assertEqual(lessons.GUARD, "guard: ")
+        self.assertIn("`@docs/agents/walls.md`", lessons.WALLS_HEADER)  # the walls file says how the main session gets it
+        self.assertIn("@docs/agents/walls.md", README.read_text(encoding="utf-8"))
+        self.assertIn("agent-steddy:gates", (ROOT / "templates" / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## Optional frontmatter", (ROOT / "templates" / "README.md").read_text(encoding="utf-8"))
 
 
 class RuleIds(unittest.TestCase):
@@ -528,7 +641,7 @@ class Links(unittest.TestCase):
 
     def test_every_relative_link_resolves_and_its_anchor_exists(self):
         links = 0
-        for path in METHOD_DOCS:
+        for path in [*METHOD_DOCS, CONFIG_DOC]:  # the config reference links into the skills and the templates too
             for target in self.LINK.findall(path.read_text(encoding="utf-8")):
                 if re.match(r"[a-z]+:", target):
                     continue  # https, mailto and the like are not checked here

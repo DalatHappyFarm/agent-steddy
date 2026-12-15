@@ -1,5 +1,5 @@
 {
-  "title": "agent-steddy sits between your Claude Code agents and your repo: it checks every prompt and command, blocks risky git and secret reads, and keeps what the agents learn in docs/agents. A lesson's life: a mistake is recorded as a rule, the rule is recalled when its situation comes back, promoted when it repeats, and checked by an eval case.",
+  "title": "agent-steddy sits between your Claude Code agents and your repo: its hooks give the main agent facts, give subagents the gates, block risky git commands and secret reads, and keep what the agents learn in docs/agents. A lesson's life: a mistake is recorded as a rule, the rule is found when its situation comes back, promoted to a role card, the walls or a guard when it repeats, and checked by an eval case.",
   "width": 880,
   "theme": {
     "light": {
@@ -57,7 +57,7 @@
         {
           "from": "agents",
           "to": "hub",
-          "label": "checks",
+          "label": "hooks",
           "both": true
         },
         {
@@ -85,7 +85,7 @@
           "tone": "amber"
         },
         {
-          "label": "Recalled",
+          "label": "Found",
           "tone": "blue"
         },
         {

@@ -156,7 +156,7 @@ class PremiseNudge(unittest.TestCase):
         self.assertEqual(list(output), ["hookSpecificOutput"])
         self.assertEqual(output["hookSpecificOutput"]["hookEventName"], "PostToolUseFailure")
         self.assertEqual(list(output["hookSpecificOutput"]), ["hookEventName", "additionalContext"])
-        return int(re.match(r"This command failed (\d+) times in a row in this session\. ", output["hookSpecificOutput"]["additionalContext"]).group(1))
+        return int(re.match(r"This command failed (\d+) times in a row in this session \(gates skill: attack the premise\)\.\Z", output["hookSpecificOutput"]["additionalContext"]).group(1))
 
     def test_the_count_of_failures_in_a_row_decides_whether_the_nudge_speaks(self):
         fail = lambda command="make test", session="s1", agent=None: ("fail", command, session, agent)
@@ -189,8 +189,7 @@ class PremiseNudge(unittest.TestCase):
             secret = "sbp_" + "a1B2" * 10
             output = self.play([("fail", f"deploy --token {secret}", "s1", None)] * 3, root)
             text = output["hookSpecificOutput"]["additionalContext"]
-            self.assertEqual(text, "This command failed 3 times in a row in this session. If the fixes between the runs rest on one premise, stop: "
-                                   "write that premise as one sentence and test it before the next fix (gates skill, attack the premise).")
+            self.assertEqual(text, "This command failed 3 times in a row in this session (gates skill: attack the premise).")
             for fragment in ("deploy", "sbp_", "a1B2"):
                 self.assertNotIn(fragment, text)
 

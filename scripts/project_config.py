@@ -23,20 +23,15 @@ DEFAULTS = {
     "verifyCommand": None,
     "agents": {"allowed": ["*"], "models": {}, "writeFences": {}},
     "guards": {"disable": []},
-    "handback": {
-        "agents": [],
-        "required": [
-            {"id": "status", "pattern": r"\b(?:PASS|ISSUES|BLOCKED)\b", "hint": "a status: PASS, ISSUES or BLOCKED"},
-            {"id": "verification", "pattern": r"(?i:verif)|\bL[0-5]\b", "hint": "the verification level used"},
-            {"id": "retro", "pattern": r"(?i:retro)", "hint": "a one line retro (worked / exposed / rule)"},
-        ],
-    },
+    "handback": {"agents": [], "required": []},  # a project that wants a status or a retro in a hand-back lists the items; the ports check needs none
     "resources": {"ports": [], "hint": ""},  # TCP ports a checked subagent must have released when it stops: ints, or "a-b" strings for ranges
     "commands": {"deny": [], "askFromSubagent": [], "alwaysAsk": []},
     "resume": {"folder": None},  # None keeps the resume notes in the local state; a project-relative folder keeps them in the repo
-    "reminder": {"enabled": True, "text": DEFAULT_REMINDER},
+    "guided": {"agents": ["*"]},  # agent type patterns whose subagents get the gates when they start (subagent_start.py); the built-in read-only types never do
+    "meter": {"enabled": True},  # the prompt hook adds the meter line, and the session start hook the description of the kit
+    "reminder": {"enabled": False, "text": DEFAULT_REMINDER},  # `enabled` is for the main session (a guided main session); the text also goes to every guided subagent
     "nudges": {"premise": True},  # the premise nudge of tool_timing.py
-    "recall": {"prompt": True},  # the prompt hook adds the lessons that match the prompt
+    "recall": {"prompt": False},  # on for a guided main session: the prompt hook adds the lessons that match the prompt
     "records": {
         "lessons": "docs/agents/lessons.md",
         "metrics": "docs/agents/metrics.jsonl",
@@ -63,9 +58,14 @@ def working_branch(config):
     return branch if isinstance(branch, str) and branch else DEFAULTS["workingBranch"]
 
 
+def config_path(project_dir=None):
+    """The project's config file, `<project>/.claude/agent-steddy.json`; the project is `project_dir`, else `CLAUDE_PROJECT_DIR`, else the cwd."""
+    return Path(project_dir or os.environ.get("CLAUDE_PROJECT_DIR") or ".") / ".claude" / "agent-steddy.json"
+
+
 def load(project_dir=None):
     """The defaults with the project file's values on top: objects merge one level down, lists and scalars replace."""
-    path = Path(project_dir or os.environ.get("CLAUDE_PROJECT_DIR") or ".") / ".claude" / "agent-steddy.json"
+    path = config_path(project_dir)
     config = copy.deepcopy(DEFAULTS)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

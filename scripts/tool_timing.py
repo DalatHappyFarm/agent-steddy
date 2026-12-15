@@ -10,7 +10,7 @@ The duration is the `duration_ms` that Claude Code reports when it does, which l
 A command that was denied or interrupted leaves a mark and no line; `metrics slow` deletes marks older than a day.
 The command is normalized so that equal work groups together: a leading `cd <path> &&` is dropped, the project root and the cwd become relative paths, temp paths become <tmp>, heredoc bodies are removed, and secrets become [REDACTED:<pattern>].
 After a failure (`fail`) the hook also looks at the tail of the log: when this session and this agent have now failed the same normalized command PREMISE_FAILS times in a row, it prints the premise nudge,
-one `additionalContext` that tells the agent to stop, write down the premise its fixes share and test it (the gates skill, "attack the premise"). A success of that command resets the count; `nudges.premise` turns the nudge off.
+one `additionalContext` that states the count and names the rule of the gates skill, "attack the premise". It is a fact and not an instruction. A success of that command resets the count; `nudges.premise` turns the nudge off.
 Otherwise the hook prints nothing; it never blocks and exits 0 whatever happens.
 """
 import json
@@ -28,8 +28,7 @@ import session_marker  # noqa: E402
 CAP = 400
 PREMISE_FAILS = 2  # failures of one command in a row that earn the premise nudge; docs/config.md states it
 TAIL = 256 * 1024  # the nudge reads only this many bytes from the end of the log
-NUDGE = ("This command failed {n} times in a row in this session. If the fixes between the runs rest on one premise, stop: "
-         "write that premise as one sentence and test it before the next fix (gates skill, attack the premise).")
+NUDGE = "This command failed {n} times in a row in this session (gates skill: attack the premise)."
 CD = re.compile(r"""\A\s*cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;|\n)\s*""")
 HEREDOC = re.compile(r"(<<-?\s*(['\"]?)([A-Za-z_]\w*)\2[^\n]*)\n.*?(?:\n\s*\3[ \t]*(?=\n|\Z)|\Z)", re.S)
 TMP = re.compile(r"(?:/private)?/(?:tmp|var/folders)/[^\s'\";|&)]*|\$\{?TMPDIR\}?[^\s'\";|&)]*")
@@ -47,6 +46,11 @@ def normalize(command, roots):
         if len(root) > 1:
             command = re.sub(re.escape(root.rstrip("/")) + r"(?:/|(?![\w.-]))", lambda m: "" if m.group(0).endswith("/") else ".", command)
     return TMP.sub("<tmp>", command)
+
+
+def logged_command(command, roots):
+    """The command as the log stores it: normalized, secrets redacted, cut to CAP characters. The meter matches the verify command through this."""
+    return secret_patterns.redact(normalize(command, roots), cap=None)[0][:CAP]
 
 
 def handle(mode, data, project, now):
@@ -81,7 +85,7 @@ def handle(mode, data, project, now):
         "agent": data.get("agent_type") or "main",
         "ms": ms,
         "status": "fail" if mode == "fail" else "ok",
-        "cmd": secret_patterns.redact(normalize(command, roots), cap=None)[0][:CAP],
+        "cmd": logged_command(command, roots),
     }
     for key in ("session_id", "agent_id"):
         if isinstance(data.get(key), str) and data[key]:

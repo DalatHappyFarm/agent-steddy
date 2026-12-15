@@ -436,6 +436,33 @@ class LearningLoop(unittest.TestCase):
             self.assertTrue((root / "docs/agents/walls.md").read_text().startswith("# Walls\n"))
             self.assertEqual(agent_steddy(["lessons", "promote", "no-secrets"], root).returncode, 2)  # argparse: --to is required
 
+    def test_promote_to_a_guard_writes_the_rule_and_the_case_and_the_hook_then_denies_the_command(self):
+        with project({"verifyCommand": "true"}) as root:
+            for task in ("t1", "t2"):
+                agent_steddy(lesson(task, "never push the config of the live project", "no-config-push"), root)
+            missing = agent_steddy(["lessons", "promote", "no-config-push", "--to", "guard"], root)
+            self.assertEqual((missing.returncode, missing.stdout), (2, ""))
+            self.assertIn('agent-steddy: refused: --to guard needs --pattern "<command pattern>"', missing.stderr)
+            wrong = agent_steddy(["lessons", "promote", "no-config-push", "--to", "walls", "--pattern", "acme-cli config push"], root)
+            self.assertEqual(wrong.returncode, 2)
+            self.assertIn("--pattern goes only with --to guard", wrong.stderr)
+            weak = agent_steddy(["lessons", "promote", "no-config-push", "--to", "guard", "--pattern", "a | b"], root)
+            self.assertEqual(weak.returncode, 2)
+            self.assertFalse((root / "docs/agents/guard-cases.txt").exists())
+            done = agent_steddy(["lessons", "promote", "no-config-push", "--to", "guard", "--pattern", "acme-cli config push", "--text", "A config push overwrites the live project."], root)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(len(done.stdout.splitlines()), 3)
+            self.assertIn("as [promoted -> guard: acme-cli config push]", done.stdout.splitlines()[2])
+            config = json.loads((root / ".claude" / "agent-steddy.json").read_text())
+            self.assertEqual(config["verifyCommand"], "true")  # the other keys stay
+            self.assertEqual(config["commands"]["deny"], [{"match": "acme-cli config push", "reason": "Recorded rule no-config-push: A config push overwrites the live project."}])
+            self.assertEqual(agent_steddy(["guard", "--cases"], root).stdout.splitlines()[-1], "guard cases: 1 passed, 0 failed")
+            hook = run_hook("guard_bash.py", {"tool_name": "Bash", "tool_input": {"command": "cd app && acme-cli config push --yes"}}, root)["hookSpecificOutput"]
+            self.assertEqual((hook["permissionDecision"], hook["permissionDecisionReason"]), ("deny", "Recorded rule no-config-push: A config push overwrites the live project."))
+            self.assertEqual(agent_steddy(["lessons", "check", "--quiet"], root).stdout, "")
+            agent_steddy(lesson("t3", "never push the config of the live project", "no-config-push"), root)
+            self.assertEqual(agent_steddy(["lessons", "check", "--quiet"], root).stdout, "")  # recorded again, and a guard is its check
+
     def test_several_rules_in_one_entry_and_a_missing_when_exits_2(self):
         with project() as root:
             base = ["record", "lesson", "--task", "t1", "--roles", "web", "--worked", "w", "--exposed", "e", "--from", "owner"]
@@ -507,7 +534,7 @@ class HooksLive(unittest.TestCase):
         with project() as root:
             done = self.run_in(root, self.START)
             self.assertEqual(done.stderr, session_marker.NO_MARKER + "\n")
-            self.assertTrue(done.stderr.startswith("agent-steddy: this plugin's hooks did not run in this session, so the guards, the gate reminder and the task clock are off."))
+            self.assertTrue(done.stderr.startswith("agent-steddy: this plugin's hooks did not run in this session, so the guards, the meter and the task clock are off."))
             self.assertIn("start a new Claude Code session in this project.", done.stderr)
             plain = self.run_in(root, ["metrics", "start", "a task", "--force"], session=None)
             self.assertEqual((done.returncode, done.stdout), (plain.returncode, plain.stdout))

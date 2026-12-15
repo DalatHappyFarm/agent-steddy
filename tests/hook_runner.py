@@ -8,6 +8,13 @@ import sys
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "scripts"
 
+# The hand-back items that the agent templates and the brief are written for: the default of `handback.required` before 0.8.0, and what a guided project lists.
+GUIDED_REQUIRED = [
+    {"id": "status", "pattern": r"\b(?:PASS|ISSUES|BLOCKED)\b", "hint": "a status: PASS, ISSUES or BLOCKED"},
+    {"id": "verification", "pattern": r"(?i:verif)|\bL[0-5]\b", "hint": "the verification level used"},
+    {"id": "retro", "pattern": r"(?i:retro)", "hint": "a one line retro (worked / exposed / rule)"},
+]
+
 
 @contextlib.contextmanager
 def chdir(folder):

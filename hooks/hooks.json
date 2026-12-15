@@ -53,6 +53,20 @@
         ]
       }
     ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/turn_meter.py\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/subagent_start.py\"", "timeout": 5 }
+        ]
+      }
+    ],
     "SubagentStop": [
       {
         "hooks": [

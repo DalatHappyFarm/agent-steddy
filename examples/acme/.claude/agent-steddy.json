@@ -17,13 +17,7 @@
     "disable": []
   },
   "handback": {
-    "agents": ["acme-*"],
-    "required": [
-      { "id": "status", "pattern": "\\b(?:PASS|ISSUES|BLOCKED)\\b", "hint": "a status: PASS, ISSUES or BLOCKED" },
-      { "id": "verification", "pattern": "(?i:verif)|\\bL[0-5]\\b", "hint": "the verification level used" },
-      { "id": "retro", "pattern": "(?i:retro)", "hint": "a one line retro (worked / exposed / rule)" },
-      { "id": "resources", "pattern": "(?i:resource|released|kept)", "hint": "a resources line (released or kept, and why)" }
-    ]
+    "agents": ["acme-*"]
   },
   "resources": {
     "ports": [4310, "9330-9339"],
@@ -39,15 +33,8 @@
   "resume": {
     "folder": null
   },
-  "reminder": {
-    "enabled": true,
-    "text": "Pass the seven gates for this request, record decisions with `agent-steddy record decision`, and commit only when asked."
-  },
   "nudges": {
     "premise": true
-  },
-  "recall": {
-    "prompt": true
   },
   "records": {
     "lessons": "docs/agents/lessons.md",

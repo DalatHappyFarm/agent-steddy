@@ -1,4 +1,5 @@
 import contextlib
+import json
 import pathlib
 import sys
 import tempfile
@@ -6,6 +7,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import guard_bash  # noqa: E402
+import guard_cases  # noqa: E402
 import lessons  # noqa: E402
 import project_config  # noqa: E402
 from local_state import Refuse  # noqa: E402
@@ -502,6 +505,213 @@ class Promote(unittest.TestCase):
             self.assertEqual(sections(lessons.check(root, CONFIG))["Due"], ["  none"])
             with self.assertRaises(Refuse):
                 lessons.promote(root, CONFIG, "commit-by-path", "walls")
+
+
+PATTERN = "acme-cli config push"
+CONFIG_FILE = ".claude/agent-steddy.json"
+CASES_FILE = "docs/agents/guard-cases.txt"
+GUARD_MARK = f" [promoted -> guard: {PATTERN}]"
+RULE_NEWEST = "commit each file by path"  # the rule text of the newest entry of TWICE
+
+
+class PromoteToGuard(unittest.TestCase):
+    def setup(self, root, rows=TWICE, config_text=None, cases=None):
+        put(root, "docs/agents/lessons.md", lessons_text(*rows))
+        put(root, "docs/agents/roles/web.md", CARD)
+        if config_text is not None:
+            put(root, CONFIG_FILE, config_text)
+        if cases is not None:
+            put(root, CASES_FILE, cases)
+
+    def promote(self, root, config=CONFIG, pattern=PATTERN, **extra):
+        return lessons.promote(root, config, "commit-by-path", "guard", pattern=pattern, **extra)
+
+    def refused(self, root, reason, **extra):
+        before = snapshot(root)
+        with self.assertRaises(Refuse) as caught:
+            self.promote(root, **extra)
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn(reason, str(caught.exception))
+        self.assertEqual(snapshot(root), before)
+
+    def test_a_guard_writes_the_deny_rule_the_case_and_the_marker_and_the_guard_then_holds(self):
+        with project() as root:
+            self.setup(root)
+            said = self.promote(root)
+            self.assertEqual(said, [
+                f'added to {CONFIG_FILE}: commands.deny {{"match": "{PATTERN}", "reason": "Recorded rule commit-by-path: {RULE_NEWEST}"}}',
+                f"added to {CASES_FILE}: deny {PATTERN}",
+                f"marked 2 Rule lines of commit-by-path in docs/agents/lessons.md as{GUARD_MARK}",
+            ])
+            written = json.loads((root / CONFIG_FILE).read_text())
+            self.assertEqual(written, {"commands": {"deny": [{"match": PATTERN, "reason": f"Recorded rule commit-by-path: {RULE_NEWEST}"}]}})  # a missing file is created with this key only
+            self.assertEqual((root / CASES_FILE).read_text(), f"{lessons.CASES_HEADER}\ndeny {PATTERN}\n")
+            self.assertEqual(lessons.CASES_HEADER.count("\n"), 0)
+            marked = (root / "docs/agents/lessons.md").read_text()
+            self.assertEqual(marked.count(GUARD_MARK + "\n"), 2)
+            self.assertEqual(snapshot(root)["docs/agents/roles/web.md"], CARD)  # no role card is touched
+            self.assertFalse((root / "docs/agents/walls.md").exists())
+            config = project_config.load(root)  # what the hook reads
+            verdict = guard_bash.judge(f"cd app && {PATTERN} --yes", None, config)
+            self.assertEqual(verdict[0], "deny")
+            self.assertIn(f"Recorded rule commit-by-path: {RULE_NEWEST}", verdict[1])
+            self.assertEqual(guard_cases.run(root, config), (["guard cases: 1 passed, 0 failed"], True))
+
+    def test_the_marker_parses_and_the_rule_reads_as_promoted_to_a_guard(self):
+        with project() as root:
+            self.setup(root)
+            self.promote(root)
+            entries = lessons.read(root / "docs/agents/lessons.md")
+            self.assertEqual({entry.promoted for entry in entries}, {f"guard: {PATTERN}"})
+            self.assertEqual({entry.rule for entry in entries}, {RULE_NEWEST, "commit by path, never git add all"})  # the marker is not part of the rule text
+            group = lessons.groups(entries)["commit-by-path"]
+            self.assertTrue(lessons.is_guard(group))
+            self.assertEqual(lessons.due(entries), [])
+            found = lessons.find_lines(entries, "commit each file by path")
+            self.assertTrue(found[0].startswith(f"commit-by-path (seen 2 times, promoted -> guard: {PATTERN}): "), found)
+            # a role promotion is not a guard
+            with project() as other:
+                self.setup(other)
+                lessons.promote(other, CONFIG, "commit-by-path", "web")
+                self.assertFalse(lessons.is_guard(lessons.groups(lessons.read(other / "docs/agents/lessons.md"))["commit-by-path"]))
+
+    def test_text_is_the_reason_the_agent_reads_and_force_lets_a_key_seen_once_through(self):
+        with project() as root:
+            self.setup(root, rows=[TWICE[0]])
+            self.refused(root, "seen 1 time, fewer than 2")
+            self.promote(root, text="  Ask the owner: a config push overwrites the live project.  ", force=True)
+            deny = json.loads((root / CONFIG_FILE).read_text())["commands"]["deny"]
+            self.assertEqual(deny, [{"match": PATTERN, "reason": "Recorded rule commit-by-path: Ask the owner: a config push overwrites the live project."}])
+
+    def test_the_other_keys_of_the_config_and_its_rules_are_kept_and_the_new_rule_comes_last(self):
+        original = {"workingBranch": "dev", "verifyCommand": "make verify", "commands": {"alwaysAsk": ["npm publish"], "deny": [{"match": "x y", "reason": "r"}]},
+                    "agents": {"allowed": ["acme-*"]}, "extra": {"kept": True}}
+        with project() as root:
+            self.setup(root, config_text=json.dumps(original))
+            self.promote(root)
+            written = json.loads((root / CONFIG_FILE).read_text())
+            self.assertEqual(list(written), list(original))  # the order of the keys stays
+            self.assertEqual({key: value for key, value in written.items() if key != "commands"}, {key: value for key, value in original.items() if key != "commands"})
+            self.assertEqual(written["commands"]["alwaysAsk"], ["npm publish"])
+            self.assertEqual([rule["match"] for rule in written["commands"]["deny"]], ["x y", PATTERN])
+        for commands in ({}, {"alwaysAsk": ["npm publish"]}):  # a commands object with no deny list gets one
+            with project() as root:
+                self.setup(root, config_text=json.dumps({"commands": commands}))
+                self.promote(root)
+                self.assertEqual(json.loads((root / CONFIG_FILE).read_text())["commands"], {**commands, "deny": [{"match": PATTERN, "reason": f"Recorded rule commit-by-path: {RULE_NEWEST}"}]})
+
+    def test_the_cases_file_keeps_its_lines_and_a_case_or_a_rule_that_is_there_is_not_added_again(self):
+        for before in ["# mine\nallow git status\n", "# mine\nallow git status"]:
+            with project() as root:
+                self.setup(root, cases=before)
+                self.promote(root)
+                self.assertEqual((root / CASES_FILE).read_text(), f"# mine\nallow git status\ndeny {PATTERN}\n", repr(before))
+        with project() as root:
+            self.setup(root, config_text=json.dumps({"commands": {"deny": [{"match": PATTERN}]}}), cases=f"deny {PATTERN}\n")
+            said = self.promote(root)
+            self.assertEqual(said[:2], [f"{CONFIG_FILE} already denies {PATTERN!r}: commands.deny is as it was", f"{CASES_FILE} already has the case: deny {PATTERN}"])
+            self.assertEqual(json.loads((root / CONFIG_FILE).read_text()), {"commands": {"deny": [{"match": PATTERN}]}})
+            self.assertEqual((root / CASES_FILE).read_text(), f"deny {PATTERN}\n")
+            self.assertIn(GUARD_MARK, (root / "docs/agents/lessons.md").read_text())  # the rule is still marked
+
+    def test_the_config_names_the_cases_file_and_the_lessons_file(self):
+        config = {**CONFIG, "records": {**CONFIG["records"], "guardCases": "notes/cases.txt", "lessons": "notes/l.md"}}
+        with project() as root:
+            put(root, "notes/l.md", lessons_text(*TWICE))
+            said = self.promote(root, config)
+            self.assertEqual(said[1:], [f"added to notes/cases.txt: deny {PATTERN}", f"marked 2 Rule lines of commit-by-path in notes/l.md as{GUARD_MARK}"])
+            self.assertTrue((root / "notes/cases.txt").read_text().endswith(f"deny {PATTERN}\n"))
+            self.assertFalse((root / CASES_FILE).exists())
+
+    def test_the_refusals_of_the_other_targets_hold_for_a_guard(self):
+        marked = " [promoted -> docs/agents/roles/docs.md]"
+        retired = " [retired]"
+        for name, rows, key, reason in [
+            ("an unknown key", TWICE, "nope", "no rule has the key 'nope'"),
+            ("a promoted key", [("2026-10-02", "b", "web", "- Rule [k]: r"), ("2026-10-01", "a", "web", "- Rule [k]: r" + marked)], "k", "already promoted: docs/agents/roles/docs.md"),
+            ("a guarded key", [("2026-10-02", "b", "web", "- Rule [k]: r"), ("2026-10-01", "a", "web", "- Rule [k]: r" + GUARD_MARK)], "k", f"already promoted: guard: {PATTERN}"),
+            ("a retired key", [("2026-10-02", "b", "web", "- Rule [k]: r" + retired), ("2026-10-01", "a", "web", "- Rule [k]: r" + retired)], "k", "is retired"),
+            ("a key seen once", [TWICE[0]], "commit-by-path", "seen 1 time, fewer than 2"),
+            ("an empty text", TWICE, "commit-by-path", "single line that is not empty"),
+        ]:
+            with project() as root:
+                self.setup(root, rows=rows)
+                before = snapshot(root)
+                with self.assertRaises(Refuse, msg=name) as caught:
+                    lessons.promote(root, CONFIG, key, "guard", text="  " if "empty text" in name else None, pattern=PATTERN)
+                self.assertEqual(caught.exception.code, 2, name)
+                self.assertIn(reason, str(caught.exception), name)
+                self.assertEqual(snapshot(root), before, name)
+
+    def test_a_pattern_goes_with_a_guard_and_only_with_a_guard(self):
+        with project() as root:
+            self.setup(root)
+            before = snapshot(root)
+            for to, pattern, reason in [("guard", None, "--to guard needs --pattern"), ("web", PATTERN, "--pattern goes only with --to guard"), ("walls", PATTERN, "--pattern goes only with --to guard")]:
+                with self.assertRaises(Refuse) as caught:
+                    lessons.promote(root, CONFIG, "commit-by-path", to, pattern=pattern)
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn(reason, str(caught.exception))
+            self.assertEqual(snapshot(root), before)
+
+    def test_a_pattern_that_the_guard_does_not_deny_is_refused_and_nothing_is_written(self):
+        with project() as root:
+            self.setup(root)
+            for pattern, reason in [
+                ("a | b", "the guard gives allow, not deny, for 'a | b'"),
+                ("", "one line that is not empty"), ("  \n ", "one line that is not empty"), ("acme-cli\nconfig push", "one line that is not empty"),
+                ("@acme-web acme-cli config push", "cannot start with '@' or '#'"), ("# acme-cli config push", "cannot start with '@' or '#'"),
+                ("acme-cli [config] push", "hold ']'"), ("acme-cli [promoted push", "'[promoted'"),
+                ("echo 'acme-cli config push'", "not deny"),  # quoted text is never a command
+            ]:
+                self.refused(root, reason, pattern=pattern)
+
+    def test_a_config_file_that_cannot_be_used_is_refused_and_never_overwritten(self):
+        for name, text, reason in [
+            ("not json", "{ broken", "cannot use .claude/agent-steddy.json"),
+            ("empty", "", "cannot use .claude/agent-steddy.json"),
+            ("a list", "[1, 2]", "must be a JSON object"),
+            ("commands is a list", '{"commands": []}', "must be a JSON object whose commands.deny"),
+            ("commands is null", '{"commands": null}', "must be a JSON object whose commands.deny"),
+            ("deny is an object", '{"commands": {"deny": {"match": "x"}}}', "commands.deny, when it has one, is a list"),
+        ]:
+            with project() as root:
+                self.setup(root, config_text=text)
+                self.refused(root, reason)
+                self.assertEqual((root / CONFIG_FILE).read_text(), text, name)
+        with project() as root:
+            self.setup(root)
+            (root / CONFIG_FILE).mkdir(parents=True)  # a folder where the file should be
+            self.refused(root, "cannot use .claude/agent-steddy.json")
+        with project() as root:
+            self.setup(root, config_text="{}")
+            (root / CASES_FILE).mkdir(parents=True)  # the cases file cannot be read: the config stays as it was, too
+            self.refused(root, "cannot read the guard cases file docs/agents/guard-cases.txt")
+            self.assertEqual((root / CONFIG_FILE).read_text(), "{}")
+
+    def test_a_rule_promoted_to_a_guard_has_its_check_so_it_is_not_broken_when_recorded_again(self):
+        again = ("2026-11-02", "task c", "web", "- Rule [commit-by-path]: commit each file by path, again")
+        with project() as root:
+            self.setup(root)
+            self.promote(root)
+            path = root / "docs/agents/lessons.md"
+            path.write_text(path.read_text() + "\n".join(["## 2026-11-02 - task c - roles: web", "- Worked: w", "- Exposed: e", again[3], ""]))
+            entries = lessons.read(path)
+            self.assertEqual(len([entry for entry in entries if not entry.promoted]), 1)  # the line recorded after the promotion
+            self.assertEqual(lessons.broken(entries), [])
+            self.assertEqual(lessons.nudge(path), "")
+            self.assertEqual(sections(lessons.check(root, CONFIG))["Broken after promotion"], ["  none"])
+            notice = lessons.repeat_notice(path, "commit-by-path")
+            self.assertEqual(notice[0], f"commit-by-path is seen again after its promotion to guard: {PATTERN} (3 times in all)")
+            self.assertIn("the guard is the check", notice[1])
+            self.assertEqual(len(notice), 2)
+        with project() as root:  # the same history promoted to a role card is broken: the guard is what changes it
+            self.setup(root)
+            lessons.promote(root, CONFIG, "commit-by-path", "web")
+            path = root / "docs/agents/lessons.md"
+            path.write_text(path.read_text() + "\n".join(["## 2026-11-02 - task c - roles: web", "- Worked: w", "- Exposed: e", again[3], ""]))
+            self.assertEqual([key for key, _, _ in lessons.broken(lessons.read(path))], ["commit-by-path"])
+            self.assertIn("Learning loop: 1 rule(s) broken after promotion (commit-by-path)", lessons.nudge(path))
 
 
 if __name__ == "__main__":

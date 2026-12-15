@@ -1,22 +1,31 @@
 ---
 name: gates
-description: The method for any non-trivial task in a project that works with Claude Code agents - the walls, the seven gates (intake, recall, shape, act, prove, record, deliver), the rules inside the gates, task sizing, the verification ladder, roles and the learning loop. Load it before planning, splitting or briefing agent work, and before recording a finished task.
+description: The playbook for a guided agent and for a brief. It covers the walls, the seven gates (intake, recall, shape, act, prove, record, deliver) and the rules inside the gates. It also covers task sizing, the verification ladder, roles and the learning loop. Load it before you plan, split or brief agent work, and before you record a finished task. A strong main session may read it as reference, and it does not need to walk the gates.
 ---
 
 # Gates
 
-Every task passes the same seven gates inside the same walls, from a one-line fix to a new feature.
-The gates do not change; what happens inside a gate depends on the role the agent plays.
-Small tasks pass a gate in one thought, and large tasks leave a written artifact at each gate.
-No gate is skipped.
+This page is the playbook for guided agents and for briefs.
+The `SubagentStart` hook gives a guided subagent the seven gates, and a brief tells the agent to follow them.
+A guided agent passes every task through the same seven gates inside the same walls, from a one-line fix to a new feature.
+A guided agent skips no gate.
+The main session is not required to walk the gates, because a strong model chooses its own steps.
+The walls below hold for the main session as well.
+
+The gates do not change.
+What happens inside a gate depends on the role of the agent.
+A small task passes a gate in one thought.
+A large task leaves a written artifact at each gate.
 
 The kit's hooks enforce what a machine can check.
-This page carries the rest, and each wall says which hook or rule enforces it, or that none does.
+This page holds the rest, and each wall says which hook or rule enforces it, or that no hook or rule does.
 
 ## Walls
 
 The walls hold in every role, for the main session and for every subagent.
-The table is the kit's own walls; a project adds its own in the walls file (`records.walls`, `docs/agents/walls.md` by default), which `agent-steddy lessons promote <key> --to walls` appends to when a rule repeats.
+The table lists the walls of the kit.
+A project adds its own walls in the walls file (`records.walls`, `docs/agents/walls.md` by default).
+When a rule repeats, `agent-steddy lessons promote <key> --to walls` appends the rule to that file.
 
 | # | Wall | Enforced by |
 | --- | --- | --- |
@@ -33,7 +42,8 @@ The table is the kit's own walls; a project adds its own in the walls file (`rec
 | 11 | A fenced subagent writes only inside its write fence. | `guard_write` with `agents.writeFences`; a write through the Bash tool is not fenced. |
 | 12 | A subagent's hand-back carries the items the project requires. | `stop_check` with `handback.agents` and `handback.required`; with `resources.ports` it also blocks a dev port left listening. It blocks once. |
 
-A rule matches the usual forms of a command, not every way around it; [the limits](../../docs/config.md#command-matching) are in the config reference.
+A rule matches the usual forms of a command, not every way around it.
+The config reference states [the limits](../../docs/config.md#command-matching).
 
 ## Gates
 
@@ -48,52 +58,74 @@ A rule matches the usual forms of a command, not every way around it; [the limit
 | 7 Deliver | Report to the owner, merge the verified branch with `agent-steddy record finish <branch>`, and release what the task started. | The report: what changed, the evidence, what was not done and why, and what the owner must do. | Done from gate 3 is not met. |
 
 Gate 7 never deploys, publishes or pushes unless the owner asked for that exact action.
-The commands of gates 6 and 7 are in the [finish skill](../finish/SKILL.md).
+The [finish skill](../finish/SKILL.md) has the commands of gates 6 and 7.
 
 ## Rules inside the gates
 
-How to work inside a gate, grouped by the gate each rule applies to.
-Each rule comes from one of the principle skills of pstack (see [Ideas from](../../docs/reference.md#ideas-from)), and the `(pstack: <name>)` at its end names that principle.
-They are judgment, and no hook enforces them; the one mechanism that points at a rule is the premise nudge, under Prove.
+This section tells how to work inside a gate.
+It groups each rule by the gate that the rule applies to.
+Each rule comes from one of the principle skills of pstack (see [Ideas from](../../docs/reference.md#ideas-from)).
+The `(pstack: <name>)` at the end of a rule names that principle.
+The rules are judgment, and no hook enforces them.
+One mechanism points at a rule: the premise nudge, under Prove.
 
 ### Act
 
 - **Delete before you build.**
-  Dead code, stale references and speculative guards go first, and no validator or guard goes in that the spec does not ask for. (pstack: subtract-before-you-add)
+  Delete dead code, stale references and speculative guards first.
+  Add no validator or guard that the spec does not ask for. (pstack: subtract-before-you-add)
 - **One place for each decision.**
   Keep each decision in one place and point to it instead of copying it. (pstack: laziness-protocol)
 - **Build the lever.**
-  For non-trivial repeated work, do the first unit by hand, build the smallest script that does it, and prove it by rerunning it on that unit and comparing the two results.
-  Never fan out subagents to hand-do what a script can do, and commit the script when the work outlives the session. (pstack: build-the-lever)
+  For non-trivial repeated work, do the first unit by hand.
+  Build the smallest script that does the work.
+  Prove the script: run it again on that unit and compare the two results.
+  Never fan out subagents to do by hand what a script can do.
+  Commit the script when the work outlives the session. (pstack: build-the-lever)
 
 ### Act and Prove
 
 - **Verifiable units.**
-  Each unit of work ends in a state that can be checked, and it is checked before the next one starts.
-  Order the commits as an argument: the failing test first and the fix on top, each commit standing on its own. (pstack: sequence-verifiable-units)
+  End each unit of work in a state that you can check.
+  Check each unit before the next one starts.
+  Order the commits as an argument, with the failing test first and the fix on top.
+  Make each commit stand on its own. (pstack: sequence-verifiable-units)
 
 ### Prove
 
 - **Fix where the system first went wrong.**
   Ask why until the answer is a wrong decision in the code, not the effect of an earlier fault.
-  A guard is a fix only when the state it handles is valid; when that state should never exist, find what creates it.
-  Read the real error and the real state instead of guessing, and fix every place with the same pattern. (pstack: fix-root-causes)
+  A guard is a fix only when the state it handles is valid.
+  When that state should never exist, find what creates it.
+  Read the real error and the real state instead of guessing.
+  Fix every place that has the same pattern. (pstack: fix-root-causes)
 - **Attack the premise.**
   When two fixes that rest on one premise fail the same check, stop.
-  Write the premise as one sentence, make an observation that would differ if it were false, and follow the evidence; make no third fix before that.
-  The premise nudge points at this rule: when the same Bash command has failed twice in a row in the session, the `PostToolUseFailure` hook `tool_timing.py` adds a line that says to stop and test the premise (`nudges.premise` turns it off). (pstack: attack-the-premise)
+  Write the premise as one sentence.
+  Make an observation that would differ if the premise were false.
+  Follow the evidence.
+  Make no third fix before that.
+
+  The premise nudge points at this rule.
+  When the same Bash command fails twice in a row in the session, the `PostToolUseFailure` hook `tool_timing.py` adds a line.
+  The line states the count and names this rule.
+  `nudges.premise` turns it off. (pstack: attack-the-premise)
 
 ### Deliver
 
 - **Do not wait for what can be undone.**
-  Reversible work (code, notes, splitting work) goes ahead and is presented after; only irreversible actions wait for the owner, the ones walls 2 and 9 name. (pstack: never-block-on-the-human)
+  Do reversible work (code, notes, splitting work) first, and present it after.
+  Only the irreversible actions wait for the owner, and walls 2 and 9 name them. (pstack: never-block-on-the-human)
 
 ## Pause and pick up
 
-An M or L task that stops before gate 7 leaves a resume note, so the next session carries on from what is on disk and does not redo it.
-The note is a short file for one branch; the [config reference](../../docs/config.md#resume-notes) has its shape and where it lives.
+An M or L task that stops before gate 7 leaves a resume note.
+The next session then carries on from what is on disk and does not redo the work.
+The note is a short file for one branch.
+The [config reference](../../docs/config.md#resume-notes) gives the shape of the note and says where it lives.
 
-Pause when the session is about to end, when the context is about to be summarized, or when the owner says stop.
+Pause when the session is about to end or when the owner says stop.
+Pause also when Claude Code is about to summarize the context.
 A small task that finishes in one go needs no note.
 
 ```text
@@ -103,34 +135,56 @@ agent-steddy pause --intent "<what the task is for>" --done "<what is done, and 
 - Finish the atomic step you are in, or back out of it, and start nothing new.
 - Commit your own finished units on your task branch by path, as at any other time.
 - Never pause by opening a pull request or by pushing: those are the owner's call (wall 2).
-  Never pause by committing work in progress to a shared branch either: a half-done commit there hands every other agent a broken tree.
-- `pause` writes the note and commits nothing; a note kept in the repo is committed by path when the project wants other machines to see it.
+  Never pause by committing work in progress to a shared branch either.
+  A half-done commit there hands every other agent a broken tree.
+- `pause` writes the note and commits nothing.
+  When the project wants other machines to see a note kept in the repo, commit it by path.
 
-Pick up a task that was paused:
+Pick up a paused task:
 
 1. Run `agent-steddy resume`.
-   The `SessionStart` hook adds the line `Resume note for <branch> from <date>: run agent-steddy resume before you start.` when the checked out branch has a note, and after the context was summarized that line is the pointer to it.
-2. Read what changed since the note: `resume` lists the commits after the note's HEAD and the uncommitted files, and `git log` and `git diff` against the base (`workingBranch`) show the rest.
-3. Re-check what the note says is done, with a check scoped to that claim: the verify command, or the ladder level the note names.
+   The `SessionStart` hook adds the line `Resume note for <branch> from <date>: run agent-steddy resume before you start.` when the checked out branch has a note.
+   After Claude Code summarizes the context, that line points to the note.
+2. Read what changed since the note.
+   `resume` lists the commits after the note's HEAD and the uncommitted files.
+   `git log` and `git diff` against the base (`workingBranch`) show the rest.
+3. Check again what the note says is done.
+   Use a check that covers only that claim: the verify command, or the ladder level that the note names.
    A previous session's self-assessment is not evidence (wall 8), the same as a subagent's report.
 4. Do not redo what git shows is done.
    Carry on from the note's Next step, and settle the open decisions the note lists.
-5. At gate 7 the note is cleared: `agent-steddy record finish` deletes it, and `agent-steddy resume --clear` does when the task ends without a merge.
+5. At gate 7, `agent-steddy record finish` deletes the note.
+   When the task ends without a merge, `agent-steddy resume --clear` deletes it.
 
 ## Sizing a task
 
-- S: one file or a small tweak, under about ten minutes; gates 1 to 3 take one thought, gate 5 is one check at the lowest level that fits, and gate 6 is the retro line.
-- M: a feature slice across several files; write Done down, collect evidence at the ladder level, then record the retro and the metrics line.
-- L: cross-cutting work, new pages, a data model or a brand change; write a spec at gate 3, get the owner's answer on each open decision, and run parallel subagents only as the orchestrator role allows.
+- S: one file or a small tweak, under about ten minutes.
+  Gates 1 to 3 take one thought.
+  Gate 5 is one check at the lowest level that fits.
+  Gate 6 is the retro line.
+- M: a feature slice across several files.
+  Write Done down.
+  Collect evidence at the ladder level.
+  Then record the retro and the metrics line.
+- L: cross-cutting work, new pages, a data model or a brand change.
+  Write a spec at gate 3.
+  Get the owner's answer on each open decision.
+  Run parallel subagents only as the orchestrator role allows.
 
 ## Verification ladder
 
 A green test proves only what the test measures.
-Before you call a result proof, say what the test would have caught if the change were wrong, and what it cannot see: a test of a helper does not prove the page that calls it, and a test that fakes a call does not prove the call.
-When the claim is wider than the measurement, take a check that measures the claim, or report the claim as unproven.
+Before you call a result proof, say what the test would have caught if the change were wrong.
+Also say what the test cannot see.
+A test of a helper does not prove the page that calls the helper.
+A test that fakes a call does not prove the call.
+
+When the claim is wider than the measurement, use a check that measures the claim.
+If you do not use such a check, report the claim as unproven.
 
 Pick the lowest level at which this change could still be caught if it were wrong.
-When the diff alone decides the result (a value swap, a rename, a copy or docs edit) and tests pin it, no runtime check is needed.
+When the diff alone decides the result and tests pin it, you need no runtime check.
+A value swap, a rename, and a copy or docs edit are examples.
 When the owner says they will review visually, take no screenshots.
 
 | Level | Change type | Evidence |
@@ -142,29 +196,38 @@ When the owner says they will review visually, take no screenshots.
 | L4 Native | Native modules, native configuration, dependencies with native code, SDK upgrades. | One build and a launch smoke test; a config-only check runs in a throwaway copy of the project. |
 | L5 End-to-end | Bug fixes (reproduce end to end first), onboarding, navigation or data flow changes, release checks. | Only the end-to-end flows that touch the changed area; the full suite before a release or a risky merge. |
 
-When a runtime check is needed:
+When you need a runtime check:
 
-- Reuse what is already running, and never rebuild native code for a change that is only JavaScript.
+- Reuse what is already running.
+- Never rebuild native code for a change that is only JavaScript.
 - Jump straight to the screen with a deep link or a test hook instead of walking through onboarding.
-- Capture the changed screens, and one neighbor only when a shared component changed, at the smallest supported size unless the problem is size specific.
+- Capture the changed screens.
+  Capture one neighbor only when a shared component changed.
+  Use the smallest supported size, unless the problem depends on size.
 - Look at every screenshot you take.
-- Time box the setup to ten minutes; when it fails for infrastructure reasons, stop and report instead of fighting it.
+- Limit the setup to ten minutes.
+  When the setup fails for infrastructure reasons, stop and report.
+  Do not fight the failure.
 
 ### Release what the task started
 
-Before the report, stop what the task started and no longer needs: dev servers, simulators, headless browsers, watchers and background polls.
+Before the report, stop what the task started and no longer needs.
+These are dev servers, simulators, headless browsers, watchers and background polls.
 Find what still listens with `lsof -nP -iTCP -sTCP:LISTEN`.
 Delete throwaway copies and temp folders, unless the report needs them as evidence.
-Keep what the owner asked to keep, and say so in the report.
+Keep what the owner asked to keep.
+Say so in the report.
 
 ## Roles
 
 A role is a set of standards for one kind of work.
-Each role has a card in the project's roles folder, with the same shape: mission, reads, standards (with the engineering principles the role applies), done, pitfalls, tools and handoff.
+Each role has a card in the project's roles folder.
+Every card has the same shape: mission, reads, standards (with the engineering principles the role applies), done, pitfalls, tools and handoff.
 The agent reads the card of each role it plays at gate 2.
 The [templates](../../templates/README.md) hold the empty shape and a filled orchestrator card.
 
-By default the main session is the loop: it plays a role by reading that role's card, and does the work itself.
+By default, the main session is the loop.
+It plays a role by reading the card of that role, and it does the work itself.
 A role becomes a subagent only when it earns it:
 
 1. It reads far more than it hands back, so its reads would bloat the main context.
@@ -172,7 +235,9 @@ A role becomes a subagent only when it earns it:
 3. It runs in parallel with other units.
 
 Folding a subagent into the main session has a cost to weigh.
-A subagent that runs on a cheaper model does its reads there, and folding moves those reads onto the main session's model, which can cost more tokens than it saves.
+A subagent that runs on a cheaper model does its reads there.
+When you fold the subagent, those reads move onto the model of the main session.
+This can cost more tokens than it saves.
 Measure the tokens and the minutes of a few real tasks both ways before folding.
 
 | Role | Typical work |
@@ -188,7 +253,9 @@ It picks one mode for each unit of work:
 
 - Do it yourself for small work: a few files, a tweak, or a tight look-fix-look loop.
 - Use one subagent for large work that runs in sequence, or for units that share files.
-- Use parallel subagents only for two or more sizable units, each about fifteen minutes or more, that touch disjoint files and need nothing from each other until the end.
+- Use parallel subagents only for two or more sizable units.
+  Each unit takes about fifteen minutes or more.
+  The units touch disjoint files and need nothing from each other until the end.
 
 Each subagent gets a brief that states its verification level (`Verify at`) and why.
 Pass `isolation: "worktree"` to the Agent tool when a subagent's scope could overlap another's.
@@ -199,33 +266,82 @@ Checking each branch and then again after every merge repeats the same checks.
 
 The kit counts the repeats and writes the promotion; a person or an agent keeps the judgment.
 
-1. Write a retro at gate 6 for every task: Worked, Exposed and a Rule line for each rule worth keeping, and ask whether any step was slow or repeated.
-   Before you write a Rule line, ask two questions: will it still be true in six months, and would it make a later agent decide differently?
-   If the answer to either is no, write `none`: something that happened once is a fact for the Exposed line, not yet a rule.
-   Several problems that each pass the two questions are several rules, one `--rule`, `--key` and `--when` each, so each one is counted on its own.
-   Record it with `agent-steddy record lesson ... --rule R --key K --when W`, and add `--from owner` when the owner had to point it out.
-   A rule other than `none` takes a key, a lowercase slug such as `commit-by-path`, and the same rule recorded again takes the same key.
-   Without a key the command writes nothing, exits 2 and lists the closest recorded rules, so the key is chosen by comparing and not from memory.
-   A new key that looks like a recorded rule, by its words and its When, is refused the same way with the three closest listed: re-run with `--key <existing>` when it is the same rule, so that the repeat is counted, or with `--new` when it is a different one.
-   The When is the situation the rule applies to, in the words an agent would use at that moment ("about to report that a test run passed from a command whose output went through a pipe"), because it is what `lessons find` and the prompt hook match; a label such as "exit codes" finds nothing.
+1. Write a retro at gate 6 for every task.
+   Write Worked, Exposed and a Rule line for each rule worth keeping.
+   Ask whether any step was slow or repeated.
+
+   Before you write a Rule line, test the rule with two questions.
+   The questions are: will it still be true in six months, and would it make a later agent decide differently?
+   If the answer to either is no, write `none`.
+   Something that happened once is a fact for the Exposed line, not yet a rule.
+   Several problems that each pass the two questions are several rules.
+   Use one `--rule`, `--key` and `--when` for each rule, so the kit counts each rule on its own.
+
+   Record the rule with `agent-steddy record lesson ... --rule R --key K --when W`.
+   Add `--from owner` when the owner had to point it out.
+   A rule other than `none` takes a key, a lowercase slug such as `commit-by-path`.
+   The same rule recorded again takes the same key.
+   Without a key, the command writes nothing, exits 2 and lists the closest recorded rules.
+   So you choose the key by comparison, not from memory.
+
+   The command also refuses a new key the same way when the key looks like a recorded rule, by its words and its When.
+   It lists the three closest rules.
+   When the rule is the same as a listed rule, re-run with `--key <existing>`, so the kit counts the repeat.
+   When the rule is a different one, re-run with `--new`.
+
+   The When is the situation that the rule applies to.
+   Write the When in the words an agent would use at that moment.
+   An example is "about to report that a test run passed from a command whose output went through a pipe".
+   `lessons find` and the prompt hook match on the When.
+   A label such as "exit codes" finds nothing.
 2. A rule seen a second time moves into the Pitfalls of the matching role card.
-   After the write the command prints `<key> is now seen <n> times` and the `agent-steddy lessons promote <key> --to <role>` command, with the roles of those entries, most common first.
-   `agent-steddy lessons check` lists every rule that is due, and the prompt reminder adds one line while any rule is due, so a repeat is not left to memory.
+   After the write, the command prints `<key> is now seen <n> times`.
+   It also prints the `agent-steddy lessons promote <key> --to <role>` command, with the roles of those entries, most common first.
+
+   `agent-steddy lessons check` lists every rule that is due.
+   While any rule is due, the prompt hook adds one line below the meter (or the guided reminder).
+   So you do not have to remember a repeat.
 3. A role rule broken a second time, or any rule about safety, data or money, moves into the walls file instead: `agent-steddy lessons promote <key> --to walls`.
-   A promoted rule that breaks again is recorded under its own key, not a new one: the command refuses a new key whose closest recorded rule is promoted until you choose, and the old key prints that the rule broke after its promotion.
-   When a machine can check it, it also becomes a check: a project config entry such as `commands.deny`, `agents.writeFences` or `handback.required`, a hook, a test, or a new built-in rule in the kit.
-   A check counts as enforced only after it was shown to fail on the error the lessons recorded: run it on that case and keep the output in the report.
+   You record a promoted rule that breaks again under its own key, not under a new one.
+   The command refuses a new key when its closest recorded rule has a promotion, until you choose.
+   The old key prints that the rule broke after its promotion.
+
+   When a machine can check the rule, the rule also becomes a check.
+   A check is a project config entry such as `commands.deny`, `agents.writeFences` or `handback.required`, a hook, a test, or a new built-in rule in the kit.
+   A check counts as enforced only after it failed on the error the lessons recorded.
+   Run the check on that case.
+   Keep the output in the report.
    For a deny rule, `agent-steddy guard "<the recorded command>" --expect deny` is that run.
-   Keep the line in the guard cases file (`records.guardCases`, a line `deny <the recorded command>`), so that `agent-steddy guard --cases` in the verify command fails when a config edit or a plugin update stops denying it.
-   Until then the rule stays prose in the Enforced by sense, written down and not enforced, and the walls table does not name the check.
-   Keep that run as a lesson eval case (`records.evals`, `- Key: <key>`, `- Kind: seen`, a `- Check:` command), and add a `new` case that the agent has not met, so a pass shows the rule generalized; a rule broken after its promotion stays on the `lessons check` list and the prompt reminder until it has a case.
-   A rule that a script cannot check (judgment, wording, design) gets a case with a `## Prompt` and `## Criteria` instead, which `agent-steddy lessons eval --judge` answers and judges with `claude -p`.
-4. At each merge, prune: `agent-steddy lessons check` also lists role cards with more than 12 pitfalls, pitfalls in one card that look alike, rules with no When line, and Rule lines with no key, each with a suggested key.
-   Merge duplicate rules, drop stale ones, and keep the cards short.
-   A rule that no longer holds is retired, not deleted: `agent-steddy lessons retire <key> [--by <key>]`, so find stops returning it and the history stays.
+
+   Keep the line in the guard cases file (`records.guardCases`, a line `deny <the recorded command>`).
+   With that line, `agent-steddy guard --cases` in the verify command fails when a config edit or a plugin update stops denying the command.
+   Until then, the rule stays prose in the Enforced by sense: written down, and not enforced.
+   The walls table does not name the check.
+
+   Keep that run as a lesson eval case (`records.evals`, `- Key: <key>`, `- Kind: seen`, a `- Check:` command).
+   Add a `new` case that the agent has not met, so a pass shows that the rule generalized.
+   A rule that broke after its promotion stays on the `lessons check` list until it has a case.
+   It also stays on the learning loop line of the prompt hook.
+
+   A rule that a script cannot check (judgment, wording, design) gets a case with a `## Prompt` and `## Criteria` instead.
+   `agent-steddy lessons eval --judge` answers and judges that case with `claude -p`.
+4. At each merge, prune.
+   `agent-steddy lessons check` also lists role cards with more than 12 pitfalls, and pitfalls in one card that look alike.
+   It also lists rules with no When line, and Rule lines with no key, each with a suggested key.
+
+   Merge duplicate rules.
+   Drop stale rules.
+   Keep the cards short.
+
+   Retire a rule that no longer holds: `agent-steddy lessons retire <key> [--by <key>]`.
+   Do not delete it.
+   Then `lessons find` stops returning the rule, and the history stays.
 5. A procedure done by hand three times becomes a script, a make target or a skill.
-6. Each week, run `agent-steddy metrics report`, `agent-steddy metrics slow` and `agent-steddy lessons check`; a command near the top by total time gets faster, or gets a written reason to stay.
-7. After a plugin update, a model change or a rewrite of the role cards, run `agent-steddy lessons eval`, and `--judge` when cases need a model, before the next real task.
+6. Each week, run `agent-steddy metrics report`, `agent-steddy metrics slow` and `agent-steddy lessons check`.
+   A command near the top by total time gets faster, or gets a written reason to stay.
+7. After a plugin update, a model change or a rewrite of the role cards, run `agent-steddy lessons eval`.
+   Add `--judge` when cases need a model.
+   Do this before the next real task.
 
 | Step | The command does | You decide |
 | --- | --- | --- |
@@ -237,23 +353,45 @@ The kit counts the repeats and writes the promotion; a person or an agent keeps 
 | Prove it stuck | `lessons check` lists a promoted rule recorded again until it has an eval case; `lessons eval` runs the cases. | The check, the case and its criteria. |
 
 A promoted rule line ends with ` [promoted -> <path>]`, and a promoted key is no longer due.
-A rule that is broken after its promotion needs a check that a machine runs, not another note, and that check is not trusted until it has failed on the broken case once.
+A rule that breaks after its promotion needs a check that a machine runs, not another note.
+Do not trust that check until it failed once on the broken case.
 
 ## Measuring
 
-`agent-steddy metrics` measures the work; the [config reference](../../docs/config.md#metrics) lists the clocks and the file format.
+`agent-steddy metrics` measures the work.
+The [config reference](../../docs/config.md#metrics) lists the clocks and the file format.
 
-- `metrics start "<task>"` names the task and starts its clock; a running named task is kept, and `--force` replaces it.
-- `metrics log --size S|M|L --type new|feedback --verify-first-pass yes|no` appends one line and closes the clock; `log` also takes `--task`, `--roles`, `--agents`, `--exposed` and `--minutes`.
-  `--task` names the row for what was done, and it is required while the task still has its auto name: the command refuses with exit 2, writes nothing and keeps the clock.
-  `--minutes` is the active working time: a clock that ran more than 480 minutes was left open over a break, so the command refuses it the same way until `--minutes <active minutes>` gives your honest estimate.
-- `metrics report` prints a weekly table of tasks (count, new and feedback, median minutes by size, median prompt minutes, defects the owner found per task, and the share of first-pass verifications) with the rows over 480 minutes listed below it as a clock left open, a weekly table of commits by prefix with the share of fixes, and a verdict on the last two weeks that have tasks.
-  Read the verdict before you say a number moved: with fewer than 5 tasks of a size in a week it says inconclusive, and a gap smaller than half the spread of the weeks is no measurable difference.
+- `metrics start "<task>"` names the task and starts its clock.
+  The command keeps a running named task.
+  `--force` replaces it.
+- `metrics log --size S|M|L --type new|feedback --verify-first-pass yes|no` appends one line and closes the clock.
+  `log` also takes `--task`, `--roles`, `--agents`, `--exposed` and `--minutes`.
+  - `--task` names the row for what was done.
+    The command requires `--task` while the task still has its auto name.
+    Without it, the command refuses with exit 2, writes nothing and keeps the clock.
+  - `--minutes` is the active working time.
+    A clock that ran more than 480 minutes stayed open over a break, so the command refuses it the same way.
+    The command refuses until `--minutes <active minutes>` gives your honest estimate.
+- `metrics report` prints three parts.
+  - The first part is a weekly table of tasks.
+    The table shows the count, new and feedback, median minutes by size, and median prompt minutes.
+    It also shows the defects the owner found per task and the share of first-pass verifications.
+    Below the table, the report lists the rows over 480 minutes as a clock left open.
+  - The second part is a weekly table of commits by prefix, with the share of fixes.
+  - The third part is a verdict on the last two weeks that have tasks.
+    Read the verdict before you say that a number moved.
+    With fewer than 5 tasks of a size in a week, the verdict says inconclusive.
+    A gap smaller than half the spread of the weeks is no measurable difference.
 - `metrics slow` prints the Bash commands with the most total time, grouped.
 
-Two clocks run: `minutes` covers the work from `start` to `log`, and `prompt_minutes` runs from the prompt that began the work, so it includes the discussion before `start`.
-The clock stays local and is never committed; the metrics file is.
-The report should move toward fewer feedback rounds and exposed defects per task, more first-pass verifications, shorter minutes per size, and a lower share of fix commits.
+Two clocks run.
+`minutes` covers the work from `start` to `log`.
+`prompt_minutes` runs from the prompt that began the work, so it includes the discussion before `start`.
+The clock stays local, and you never commit it.
+You commit the metrics file.
+
+The report should move toward fewer feedback rounds and fewer exposed defects per task.
+It should also move toward more first-pass verifications, shorter minutes per size and a lower share of fix commits.
 
 ## Where things live
 

@@ -56,7 +56,7 @@ class LoadConfig(unittest.TestCase):
         self.assertEqual(config["commands"]["alwaysAsk"], [])
         self.assertEqual(config["guards"], {"disable": []})
         self.assertEqual(config["records"], project_config.DEFAULTS["records"])
-        self.assertEqual(config["reminder"], {"enabled": True, "text": project_config.DEFAULT_REMINDER})
+        self.assertEqual(config["reminder"], {"enabled": False, "text": project_config.DEFAULT_REMINDER})
         self.assertEqual(config["extra"], {"kept": True})
 
     def test_project_dir_comes_from_the_argument_then_the_env_then_the_cwd(self):
@@ -73,8 +73,8 @@ class LoadConfig(unittest.TestCase):
         self.assertEqual(project_config.get(config, "agents", "models"), {})
         self.assertEqual(project_config.get(config, "agents", "writeFences"), {})
         self.assertEqual(project_config.get(config, "guards", "disable"), [])
-        self.assertEqual(project_config.get({"reminder": {"enabled": "no", "text": 5}}, "reminder", "enabled"), True)
-        self.assertEqual(project_config.get({"reminder": {"enabled": False}}, "reminder", "enabled"), False)
+        self.assertEqual(project_config.get({"reminder": {"enabled": "yes", "text": 5}}, "reminder", "enabled"), False)  # the default is off, and a string is not a switch
+        self.assertEqual(project_config.get({"reminder": {"enabled": True}}, "reminder", "enabled"), True)
         self.assertEqual(project_config.get({"reminder": {"enabled": "no", "text": 5}}, "reminder", "text"), project_config.DEFAULT_REMINDER)
         self.assertEqual(project_config.get({}, "agents", "allowed"), ["*"])
         project_config.get({}, "agents", "allowed").append("x")
@@ -87,8 +87,18 @@ class LoadConfig(unittest.TestCase):
             self.assertIn(key, project_config.DEFAULTS, key)
             if isinstance(value, dict):
                 self.assertLessEqual(set(value), set(project_config.DEFAULTS[key]), key)
+        merged = {key: {**project_config.DEFAULTS[key], **value} if isinstance(value, dict) else value for key, value in example.items()}  # objects merge one level down
         with project(text) as tmp:
-            self.assertEqual(project_config.load(tmp), {**project_config.DEFAULTS, **example})
+            self.assertEqual(project_config.load(tmp), {**project_config.DEFAULTS, **merged})
+
+    def test_the_defaults_give_the_main_session_the_meter_and_not_the_gates(self):
+        defaults = project_config.DEFAULTS
+        self.assertEqual(defaults["meter"], {"enabled": True})
+        self.assertEqual(defaults["reminder"]["enabled"], False)
+        self.assertEqual(defaults["recall"], {"prompt": False})
+        self.assertEqual(defaults["handback"], {"agents": [], "required": []})
+        self.assertEqual(defaults["nudges"], {"premise": True})
+        self.assertIn("1 Intake", defaults["reminder"]["text"])  # the guided text is kept for a project that turns the reminder on
 
 
 if __name__ == "__main__":

@@ -25,6 +25,8 @@
   agent-steddy lessons find "<query>" [--top 5]     the recorded rules that fit a task, best first (BM25 over keys, rules and When lines)
   agent-steddy lessons promote <key> --to <role|walls> [--text T] [--force]
                                                     write a repeated rule into a role card's Pitfalls or the walls file, and mark its lines
+  agent-steddy lessons promote <key> --to guard --pattern "<command pattern>" [--text T] [--force]
+                                                    turn a repeated rule into a guard: the pattern goes into commands.deny of the project config and into the guard cases file
   agent-steddy lessons retire <key> [--by K]        mark a rule that no longer holds, and the rule that replaced it
   agent-steddy lessons eval [--key K] [--judge] [--model M] [--bare]
                                                     run the eval cases of the rules; exit 1 when one fails
@@ -111,10 +113,11 @@ def build_parser():
     loop = groups.add_parser("lessons", help="the learning loop: rules that repeat, and moving them up").add_subparsers(dest="command", required=True)
     check = loop.add_parser("check", help="rules due, rules broken after promotion, rules with no When or no key, role cards to prune")
     check.add_argument("--quiet", action="store_true", help="print one summary line, and nothing when no rule is due")
-    promote = loop.add_parser("promote", help="write a repeated rule into a role card or the walls file, and mark its lines")
+    promote = loop.add_parser("promote", help="write a repeated rule into a role card, the walls file or a guard, and mark its lines")
     promote.add_argument("key")
-    promote.add_argument("--to", required=True, help="a role (the file name of its card without .md), or walls")
-    promote.add_argument("--text", help="the final wording; default is the rule text of the newest entry")
+    promote.add_argument("--to", required=True, help="a role (the file name of its card without .md), walls, or guard")
+    promote.add_argument("--pattern", help='with --to guard, and only then: the command pattern to deny, the program and the words after it, such as "acme-cli config push"')
+    promote.add_argument("--text", help="the final wording; default is the rule text of the newest entry; with --to guard it is the reason the agent reads")
     promote.add_argument("--force", action="store_true", help="promote a rule seen only once")
     find = loop.add_parser("find", help="the recorded rules that fit a task, best first")
     find.add_argument("query", nargs="+", help="the task, the step or the situation, in plain words")
@@ -168,7 +171,7 @@ def run_lessons(args, project, config):
         return lessons.find_lines(lessons.read(path), " ".join(args.query), args.top)
     if args.command == "retire":
         return lessons.retire(project, config, args.key, args.by)
-    return lessons.promote(project, config, args.key, args.to, args.text, args.force)
+    return lessons.promote(project, config, args.key, args.to, args.text, args.force, args.pattern)
 
 
 def main(argv=None):

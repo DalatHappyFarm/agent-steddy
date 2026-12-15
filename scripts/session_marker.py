@@ -1,7 +1,7 @@
 """The marker that tells the `agent-steddy` command whether this plugin's hooks run in the Claude Code session it was called from.
 
 Hooks load only when a session starts, so a plugin that was installed, enabled or updated inside a running session has no hooks there,
-and the agent in it still finds the command and works as if the guards, the gate reminder and the task clock were on.
+and the agent in it still finds the command and works as if the guards, the meter and the task clock were on.
 
 The Bash `PreToolUse` hook (`tool_timing.py pre`) calls `mark` before every command, the command's own included.
 `mark` writes `<state folder>/sessions/<session id>` when it is missing or differs: `{"root": the plugin root, "version": its version}`, and prunes the markers older than MARKER_DAYS days when it writes.
@@ -18,7 +18,7 @@ from pathlib import Path
 import local_state
 
 MARKER_DAYS = 30  # a marker is pruned when it is older than this and another marker is written
-NO_MARKER = ("agent-steddy: this plugin's hooks did not run in this session, so the guards, the gate reminder and the task clock are off. "
+NO_MARKER = ("agent-steddy: this plugin's hooks did not run in this session, so the guards, the meter and the task clock are off. "
              "The plugin was installed, enabled or updated after the session started: start a new Claude Code session in this project.")
 OTHER_ROOT = ("agent-steddy: this is version {mine} at {here}, but this session's hooks run version {theirs} at {there}; "
               "call `agent-steddy` by name, not through a cache path.")

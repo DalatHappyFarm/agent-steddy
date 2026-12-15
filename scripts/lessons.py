@@ -2,13 +2,16 @@
 
 A lessons entry has one or more Rule lines, `- Rule [commit-by-path]: <text>`, each with a `  - When: <situation>` line below it and, for feedback from the owner or a review, a `  - From: owner` line.
 The key, a lowercase slug, names the rule so that the same rule recorded again is counted and not read twice; the When line says when it applies, in the words an agent would use then, so `find` can fetch it.
-A rule seen THRESHOLD times and not promoted is due: it moves up into the Pitfalls of a role card, or into the walls file, and every Rule line with its key then ends with ` [promoted -> <path>]`.
-A promoted rule recorded again broke after its promotion, and needs a check that a machine runs; a rule that no longer holds ends with ` [retired]` or ` [retired -> <key>]`.
+A rule seen THRESHOLD times and not promoted is due: it moves up into the Pitfalls of a role card, into the walls file, or into a guard (a `commands.deny` rule of the project config and a case of the guard cases file),
+and every Rule line with its key then ends with ` [promoted -> <path>]`, or ` [promoted -> guard: <pattern>]` for a guard.
+A promoted rule recorded again broke after its promotion, and needs a check that a machine runs, which a guard rule already is; a rule that no longer holds ends with ` [retired]` or ` [retired -> <key>]`.
 Every function takes the paths it works on, so the tests call them directly.
 Reading is plain file reads and no git, so the prompt hook can call `nudge` and `recall`.
 """
 import collections
+import copy
 import difflib
+import json
 import math
 import os
 import re
@@ -21,6 +24,7 @@ from local_state import Refuse  # noqa: E402
 
 THRESHOLD = 2  # "seen a second time" in the gates skill
 MAX_KEY = 40
+GUARD = "guard: "  # what the promoted marker of a guard rule starts with
 MAX_PITFALLS = 12  # a card with more bullets than this is due for pruning
 ALIKE = 0.45  # similarity from which two texts look alike: on sample pairs paraphrases of one rule scored 0.43 to 0.9, unrelated rules 0.15 to 0.25 and different rules in one sentence frame up to 0.8; a crude measure, so the report only proposes
 NEAR = 0.38  # score from which a new key is refused as a possible repeat of a recorded rule: on five real lessons files, six pairs of one rule under two keys scored 0.39 to 0.59 and only six of the other 19,700 pairs of keys scored 0.38 or more; replayed in date order, 2 of 199 new keys were refused; a crude measure, since a repeat in other words and another situation passes
@@ -37,7 +41,7 @@ SOURCES = ("self", "owner", "review")  # who found what a rule is about; self is
 WALLS_HEADER = """# Walls
 
 Rules that no role crosses.
-Every role reads this file at gate 2 (Recall).
+Every role reads this file at gate 2 (Recall), and `CLAUDE.md` imports it with `@docs/agents/walls.md`, so the main session reads it at the start.
 A rule moves here from the lessons when it is about safety, data or money, or when a role keeps breaking it.
 Add them with `agent-steddy lessons promote <key> --to walls`.
 
@@ -130,6 +134,11 @@ def promoted_to(group):
     return next((entry.promoted for entry in group if entry.promoted), None)
 
 
+def is_guard(group):
+    """True when the rule was promoted to a guard: its marker reads `guard: <pattern>`."""
+    return (promoted_to(group) or "").startswith(GUARD)
+
+
 def is_retired(group):
     return any(entry.retired is not None for entry in group)
 
@@ -149,12 +158,12 @@ def broken(entries, cased=()):
     """(key, entries, the entries recorded after the promotion) of every promoted rule recorded again since, that has no eval case yet: most recorded again first, then by key.
 
     promote marks every Rule line of the key, so a line of a promoted key with no marker was recorded after the promotion.
-    `cased` holds the keys that have an eval case, the check that a rule broken after its promotion needs.
+    `cased` holds the keys that have an eval case, the check that a rule broken after its promotion needs; a rule promoted to a guard already has its check, the deny rule.
     """
     found = []
     for key, group in groups(entries).items():
         after = [entry for entry in group if not entry.promoted]
-        if is_promoted(group) and not is_retired(group) and after and key not in cased:
+        if is_promoted(group) and not is_guard(group) and not is_retired(group) and after and key not in cased:
             found.append((key, group, after))
     return sorted(found, key=lambda item: (-len(item[2]), item[0]))
 
@@ -266,7 +275,8 @@ def repeat_notice(path, key):
     if is_promoted(group):
         if all(entry.promoted for entry in group):
             return []
-        return [f"{key} is seen again after its promotion to {promoted_to(group)} ({plural(len(group))} in all)", *break_hint(key)]
+        hint = ["the guard is the check; the repeat took a form of the command that its pattern does not match: widen the pattern, and add the form to the guard cases file"] if is_guard(group) else break_hint(key)
+        return [f"{key} is seen again after its promotion to {promoted_to(group)} ({plural(len(group))} in all)", *hint]
     if len(group) < THRESHOLD:
         return []
     return [f"{key} is now seen {len(group)} times", *promote_hint(key, group)]
@@ -277,7 +287,7 @@ def shortlist(keys):
 
 
 def nudge(path, cased=()):
-    """The line for the prompt reminder, empty when no rule is due or broken after its promotion. One file read, no git."""
+    """The line for the prompt hook, empty when no rule is due or broken after its promotion. One file read, no git."""
     entries = read(path)
     due_keys = [key for key, _ in due(entries)]
     broken_keys = [key for key, _, _ in broken(entries, cased)]
@@ -521,11 +531,67 @@ def add_wall(path, bullet):
         lines.write(f"{newline}{bullet}\n")
 
 
-def promote(project, config, key, to, text=None, force=False):
+CASES_HEADER = "# <deny|ask|allow> [@<agent-type>] <command line>: the verdict the Bash guard must give it; run them with `agent-steddy guard --cases`."
+
+
+def guard_plan(project, config, key, pattern, reason):
+    """Check a promotion to a guard and return what to write: (config path, its new text or None when it has the rule, cases path, its new text or None when it has the case, the marker).
+
+    The pattern goes into `commands.deny` of the project config file as {"match": pattern, "reason": reason}, and `deny <pattern>` into the guard cases file.
+    Refuses (exit 2), before anything is written: a pattern that is empty, on more than one line, starts with `@` or `#` (a guard cases file reads those as an agent type and a comment), holds a marker or `]`,
+    or that the Bash guard does not deny as a command line once the rule is added; a config file that cannot be read, is not valid JSON, is not an object, or has a `commands` or `commands.deny` of another type.
+    The config file is written again with 2 space indents, since JSON keeps no layout.
+    """
+    import guard_bash  # here, not at the top: the prompt hook imports this module and needs no Bash guard
+    pattern = pattern.strip()
+    if not pattern or "\n" in pattern or "\r" in pattern:
+        raise Refuse("--pattern must be one line that is not empty, such as \"acme-cli config push\"", 2)
+    if pattern[0] in "@#" or "]" in pattern or has_marker(pattern):
+        raise Refuse(f"--pattern {pattern!r} cannot start with '@' or '#', hold ']', '[promoted' or '[retired': the guard cases file and the Rule line markers read those", 2)
+    entry = {"match": pattern, "reason": reason}
+    commands = config.get("commands") if isinstance(config.get("commands"), dict) else {}
+    trial = {**config, "commands": {**commands, "deny": [*guard_bash.listed(config, "commands", "deny"), entry]}}
+    verdict = (guard_bash.judge(pattern, None, trial) or ("allow",))[0]
+    if verdict != "deny":
+        raise Refuse(f"the guard gives {verdict}, not deny, for {pattern!r} even with the rule added: a pattern is the program and the words after it, such as \"acme-cli config push\"; nothing was written", 2)
+    path = project_config.config_path(project)
+    shown = relative(project, path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError) as error:  # a file that is not valid JSON is never overwritten
+        raise Refuse(f"cannot use {shown}: {getattr(error, 'strerror', None) or error}; fix it by hand, nothing was written", 2) from error
+    deny = data.get("commands", {}).get("deny", []) if isinstance(data, dict) and isinstance(data.get("commands", {}), dict) else None
+    if not isinstance(deny, list):
+        raise Refuse(f"{shown} must be a JSON object whose commands.deny, when it has one, is a list; fix it by hand, nothing was written", 2)
+    new_config = None
+    if not any(isinstance(rule, dict) and rule.get("match") == pattern for rule in deny):
+        new_config = copy.deepcopy(data)
+        new_config.setdefault("commands", {})["deny"] = [*deny, entry]
+    cases = Path(project) / project_config.get(config, "records", "guardCases")
+    try:
+        before = cases.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        before = None
+    except (OSError, ValueError) as error:
+        raise Refuse(f"cannot read the guard cases file {relative(project, cases)}: {getattr(error, 'strerror', None) or error}; nothing was written", 2) from error
+    case = f"deny {pattern}"
+    new_cases = None
+    if before is None or case not in before.splitlines():
+        new_cases = (f"{CASES_HEADER}\n" if before is None else before + ("" if not before or before.endswith("\n") else "\n")) + f"{case}\n"
+    return path, new_config, cases, new_cases, f" [promoted -> {GUARD}{pattern}]"
+
+
+def promote(project, config, key, to, text=None, force=False, pattern=None):
     """Move a repeated rule up: its bullet goes to the Pitfalls of the role card `to`, or to the walls file when `to` is `walls`, and its Rule lines get a marker. Returns what was written.
 
-    Refuses (exit 2) an unknown key, a key seen less than THRESHOLD times unless `force`, a key that is already promoted or retired, a role with no card, and an empty or multi-line text.
+    `to` = `guard` moves it into a guard instead: `pattern` becomes a `commands.deny` rule of the project config (its reason is the wording) and a `deny` case of the guard cases file, see guard_plan.
+    Refuses (exit 2) an unknown key, a key seen less than THRESHOLD times unless `force`, a key that is already promoted or retired, a role with no card, an empty or multi-line text,
+    a `pattern` with another target and no `pattern` with `guard`.
     """
+    if (to == "guard") != (pattern is not None):
+        raise Refuse("--to guard needs --pattern \"<command pattern>\", such as \"acme-cli config push\"" if to == "guard" else "--pattern goes only with --to guard", 2)
     project = Path(project)
     lessons_path = project / project_config.get(config, "records", "lessons")
     shown = relative(project, lessons_path)
@@ -544,9 +610,9 @@ def promote(project, config, key, to, text=None, force=False):
         raise Refuse(f"{key} is seen {plural(len(group))}, fewer than {THRESHOLD}; promote it when it repeats, or pass --force", 2)
     if to == "walls":
         target = project / project_config.get(config, "records", "walls")
-    else:
+    elif to != "guard":
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", to):
-            raise Refuse(f"bad target {to!r}: --to is a role (the file name of its card without .md) or walls", 2)
+            raise Refuse(f"bad target {to!r}: --to is a role (the file name of its card without .md), walls or guard", 2)
         target = project / project_config.get(config, "records", "roles") / f"{to}.md"
         if not target.is_file():
             raise Refuse(f"the role card {relative(project, target)} does not exist; copy templates/roles/role-card.md from the plugin to it and fill it in, or pass the role that has a card", 2)
@@ -555,18 +621,35 @@ def promote(project, config, key, to, text=None, force=False):
         raise Refuse("the text must be a single line that is not empty; pass --text with the final wording", 2)
     if has_marker(wording):
         raise Refuse("the text must not contain '[promoted' or '[retired'; the commands write those markers", 2)
-    bullet = f"- {wording} (lessons: {', '.join(sorted(entry.date for entry in group))})"
     # ponytail: read, write the target, then the lessons file - a crash in between leaves the bullet in the target and the rules unmarked; two agents promoting at once could lose a change
-    if to == "walls":
-        add_wall(target, bullet)
+    if to == "guard":
+        config_file, new_config, cases_file, new_cases, marker = guard_plan(project, config, key, pattern, f"Recorded rule {key}: {wording}")
+        out = []
+        if new_config is not None:
+            config_file.parent.mkdir(parents=True, exist_ok=True)
+            config_file.write_text(json.dumps(new_config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            out.append(f"added to {relative(project, config_file)}: commands.deny {json.dumps(new_config['commands']['deny'][-1], ensure_ascii=False)}")
+        else:
+            out.append(f"{relative(project, config_file)} already denies {pattern.strip()!r}: commands.deny is as it was")
+        if new_cases is not None:
+            cases_file.parent.mkdir(parents=True, exist_ok=True)
+            cases_file.write_text(new_cases, encoding="utf-8")
+            out.append(f"added to {relative(project, cases_file)}: deny {pattern.strip()}")
+        else:
+            out.append(f"{relative(project, cases_file)} already has the case: deny {pattern.strip()}")
     else:
-        target.write_text(add_pitfall(target.read_text(encoding="utf-8"), bullet), encoding="utf-8")
-    marker = f" [promoted -> {relative(project, target)}]"
+        bullet = f"- {wording} (lessons: {', '.join(sorted(entry.date for entry in group))})"
+        if to == "walls":
+            add_wall(target, bullet)
+        else:
+            target.write_text(add_pitfall(target.read_text(encoding="utf-8"), bullet), encoding="utf-8")
+        marker = f" [promoted -> {relative(project, target)}]"
+        out = [f"added to {relative(project, target)}: {bullet}"]
     lines = source.split("\n")
     for entry in group:
         lines[entry.line] = lines[entry.line].rstrip() + marker
     lessons_path.write_text("\n".join(lines), encoding="utf-8")
-    return [f"added to {relative(project, target)}: {bullet}", f"marked {plural(len(group), 'Rule line')} of {key} in {shown} as{marker}"]
+    return [*out, f"marked {plural(len(group), 'Rule line')} of {key} in {shown} as{marker}"]
 
 
 def retire(project, config, key, by=None):
