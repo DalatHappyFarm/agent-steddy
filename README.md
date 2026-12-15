@@ -1,6 +1,6 @@
 # agent-steddy
 
-A Claude Code plugin that keeps your AI coding agents safe, on process, and learning from their mistakes.
+A Claude Code plugin that keeps your AI coding agents safe, gives them the facts of their work, and helps them learn from their mistakes.
 
 <!-- diagram source: docs/diagrams/architecture.json -->
 ![agent-steddy sits between your Claude Code agents and your repo: its hooks give the main agent facts, give subagents the gates, block risky git commands and secret reads, and keep what the agents learn in docs/agents. A lesson's life: a mistake is recorded as a rule, the rule is found when its situation comes back, promoted to a role card, the walls or a guard when it repeats, and checked by an eval case.](docs/diagrams/architecture.svg)
@@ -38,8 +38,8 @@ Two halves: hooks that act on their own, and a method for the agents that need o
 
 1. **Session start.** If the branch has a resume note from a paused task, the agent is told to read it first. It also gets a short description of the kit.
 2. **Every prompt, and every turn that used tools.** The main agent gets the meter line; the prompt also starts a task clock. The seven gates and the recalled lessons are opt-in for a main session that wants them (`reminder.enabled`, `recall.prompt`).
-3. **Every Bash command.** It is checked before it runs (denied, or sent to you), timed, and stripped of secrets in its output. When the same command fails twice, the agent is told to test its premise instead of trying a third fix.
-4. **Every subagent.** It must be an allowed type on its set model, and it starts with the seven gates in its context. When your config sets them, it writes only inside its fence, and it must have released the dev ports you list. Its hand-back carries the items you list, if any.
+3. **Every Bash command.** It is checked before it runs (denied, or sent to you), timed, and stripped of secrets in its output. When the same command fails twice in a row, the agent gets that fact and a pointer to the rule "attack the premise".
+4. **Every subagent.** It must be an allowed type on its set model, and it starts with the seven gates in its context. The built-in read-only types (`Explore`, `Plan`) start without them. When your config sets them, it writes only inside its fence, and it must have released the dev ports you list. Its hand-back carries the items you list, if any.
 
 **The method, for guided agents and for briefs:**
 The [gates skill](skills/gates/SKILL.md) is the playbook.
@@ -85,6 +85,24 @@ Once a week, read `agent-steddy lessons check` and `agent-steddy metrics report`
 **Where things live.**
 `.claude/agent-steddy.json` and `docs/agents/` (lessons, decisions, metrics, walls, role cards, eval cases) are committed and shared with your team.
 `.git/agent-steddy/` (the task clock, command timings, resume notes, session markers) stays on your machine.
+
+## Upgrade from 0.7
+
+Version 0.8.0 changes what the main session gets by default.
+The walls do not change: every guard denies and asks as before.
+
+| | 0.7 | 0.8 |
+| --- | --- | --- |
+| Each prompt of the main session | the seven gates and up to three lessons | one `agent-steddy meter:` line of facts |
+| After each turn that used tools | nothing | the meter line |
+| A subagent at its start | nothing from the hooks | the seven gates (`guided.agents`) |
+| Lessons | added to the prompt | pulled with `agent-steddy lessons find`, as the lessons skill says |
+| Hand-back check | a status, a verification level and a retro | the ports you list, and only the items you list |
+| Premise nudge | an instruction | a fact |
+
+To keep the 0.7 behavior for a main session that runs a weaker model, set `"reminder": {"enabled": true}` and `"recall": {"prompt": true}`.
+To keep the 0.7 hand-back items, copy the `handback.required` list from [the config reference](docs/config.md#hand-back-check).
+To give fewer subagents the gates, set `guided.agents` to the agent types that need them.
 
 ## Install
 

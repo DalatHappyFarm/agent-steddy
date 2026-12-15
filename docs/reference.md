@@ -22,7 +22,7 @@ Hooks fire on events, not on gates:
   `turn_meter.py` adds the same line after each model turn that used tools (`PostToolBatch`), for the main thread only.
   The seven gates and the recalled lessons join it only when a project turns on `reminder.enabled` or `recall.prompt`.
 - When the work is delegated, `guard_agent.py` checks a subagent before it starts, `subagent_start.py` gives a guided subagent the seven gates as context when it starts, `guard_write.py` keeps a fenced agent inside its paths, and `stop_check.py` blocks a hand-back that leaves a dev port listening or lacks a required item, once.
-- The Bash hooks run on every command, in the main session and in a subagent: `guard_bash.py` checks it, `tool_timing.py` times it (and tells the agent to test its premise when a command has failed twice in a row) and `secret_output_scan.py` hides a secret in its output.
+- The Bash hooks run on every command, in the main session and in a subagent: `guard_bash.py` checks it, `tool_timing.py` times it (and states the fact when a command has failed twice in a row, with a pointer to "attack the premise") and `secret_output_scan.py` hides a secret in its output.
 - Gates 6 and 7 are commands, not hooks: the [finish skill](../skills/finish/SKILL.md) records the decisions, the retro and the metrics line, commits the record files by path, and runs `agent-steddy record finish`, which verifies the branch, fast-forwards the working branch onto it and never pushes.
 - Lessons are pulled, not pushed: the [lessons skill](../skills/lessons/SKILL.md) tells the agent to run `agent-steddy lessons find` before a change that is not trivial, after a failure and after a correction.
 
@@ -141,6 +141,10 @@ The gates skill marks which walls a hook enforces and which ones a person has to
 Several ideas in the method come from [pstack](https://github.com/cursor/plugins/tree/main/pstack), a skill pack for coding agents by Lauren Tan (MIT license): pausing a task with a resume note and picking it up from the note and git, a green test that proves only what it measures, a check that counts as enforced only after it failed on the recorded error, two questions before a rule is written, a budget in the brief, auditor findings that carry the command that shows them, a status at the top of a hand-back, a verdict that comes with a metric, and seven principles that became the rules inside the gates (delete before you build, one place for each decision, build the lever, verifiable units, fix where the system first went wrong, attack the premise, do not wait for what can be undone).
 The kit's code and wording are its own, and pstack's own skills are a separate install (see [Works with pstack](#works-with-pstack)).
 The feedback memory of version 0.5.0 (a When line per rule, `lessons find` with BM25, and lesson evals with seen and new cases) follows a post by Việt Trần on keeping the knowledge a skill gathers as structured, searchable and testable items.
+
+The walls-not-gates design of version 0.8.0 (a meter of facts for the main session, a short description of the kit instead of rules, and a frame only for the agents that need one) follows [Freehand](https://github.com/microsoft/FreeHand) by Microsoft Research (MIT license).
+Its paper reports that preset workflows help weaker models and hold frontier models back.
+The kit does not use Freehand's code.
 
 ## Works with pstack
 
