@@ -184,6 +184,7 @@ Once a week, run `agent-steddy lessons check` to see which rules repeat.
 - [Config](docs/config.md): every key of `.claude/agent-steddy.json` and every file format.
 - [Gates skill](skills/gates/SKILL.md): the playbook for guided agents and briefs.
 - [Lessons skill](skills/lessons/SKILL.md): when and how an agent pulls and records a lesson.
+- [Ready skill](skills/ready/SKILL.md): give a project one check an agent runs alone, and judge what it is worth.
 - [Finish skill](skills/finish/SKILL.md): gates 6 and 7, run as commands.
 - [Example project](examples/acme/README.md): a config, agents and role cards, filled in.
 

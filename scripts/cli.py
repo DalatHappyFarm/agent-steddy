@@ -50,6 +50,7 @@ import evals  # noqa: E402
 import guard_bash  # noqa: E402
 import guard_cases  # noqa: E402
 import project_config  # noqa: E402
+import ready  # noqa: E402
 import record  # noqa: E402
 import resume  # noqa: E402
 import session_marker  # noqa: E402
@@ -105,6 +106,9 @@ def build_parser():
     pick_up = groups.add_parser("resume", help="print the resume note of a branch and what changed since it")
     pick_up.add_argument("--branch", help="the branch; default is the checked out one")
     pick_up.add_argument("--clear", action="store_true", help="delete the note instead of printing it")
+    audit = groups.add_parser("ready", help="whether a project gives an agent a check it can run alone").add_subparsers(dest="command", required=True).add_parser("audit", help="the gate of a project, what it runs, and the tier 1 verdict")
+    audit.add_argument("paths", nargs="*", help="project directories; the current one by default")
+    audit.add_argument("--quiet", action="store_true", help="one verdict a project, for a hook")
     verdict = groups.add_parser("guard", help="the Bash guard's verdict on a command line, as the hook gives it; a check that a deny rule holds")
     verdict.add_argument("line", nargs="?", help="the command line, quoted as one argument")
     verdict.add_argument("--agent", help="the agent type, for the rules that apply to a subagent; default the main session")
@@ -189,6 +193,8 @@ def main(argv=None):
             lines = resume.pause(project, config, args.intent, args.done, args.next_step, args.open_decisions, args.pitfalls, args.files)
         elif args.group == "resume":
             lines = (resume.clear if args.clear else resume.show)(project, config, args.branch)
+        elif args.group == "ready":
+            lines = ready.run(args.paths, args.quiet)
         elif args.group == "guard" and args.cases is not None:
             if args.line or args.agent or args.expect:
                 raise Refuse("--cases takes no command line, --agent or --expect: a case holds its own @agent and verdict", 2)

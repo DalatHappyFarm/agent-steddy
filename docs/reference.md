@@ -139,6 +139,7 @@ Every worktree shares this state, and the kit never commits it.
 | `agent-steddy record finish <branch>` | Runs `verifyCommand` on the branch, fast-forwards `workingBranch` onto it, deletes it and its resume note; it refuses when the verify fails and never pushes. |
 | `agent-steddy pause --intent I --done D --next N [--open O] [--pitfalls P] [--files a,b]` | Writes the resume note of the current branch: the date, the HEAD commit, the diff against the base, the uncommitted files, then the intent, what is done and verified, the open decisions, the next step, the key files and the pitfalls. It commits nothing. |
 | `agent-steddy resume [--branch B] [--clear]` | Prints the branch's resume note, the commits and uncommitted files since it, and a reminder that the note is a claim, not evidence; `--clear` deletes the note. |
+| `agent-steddy ready audit [<path> ...] [--quiet]` | Reports whether a project gives an agent a check it can run alone: the gate command and the steps it runs, whether the guide names it, the test counts, the e2e and mutation setup, the lint categories the config switches off, and the tier 1 verdict. `--quiet` prints one verdict a project. |
 | `agent-steddy guard "<command line>" [--agent T] [--expect deny\|ask\|allow]` | Prints the Bash guard's verdict on a line, from the built-in rules and the project's. With `--expect` it exits 1 unless the verdict is that one. So an eval case can show that a deny rule stops the recorded failure. |
 | `agent-steddy guard --cases [<file>]` | Runs the recorded cases of the file, by default `records.guardCases`. Each case is one line: `<deny\|ask\|allow> [@<agent-type>] <command line>`. It prints a line for each verdict that differs, and a summary. It exits 1 when one verdict differs, and 2 for a missing file or a malformed line. A verify command runs it, so a config edit or a plugin update that changes a verdict fails. |
 | `agent-steddy lessons check [--quiet]` | Lists the rules seen twice and not promoted, the promoted rules recorded again with no eval case, the rules with no When, the Rule lines with no key (with a suggested key) and the role cards to prune; `--quiet` prints the one reminder line, or nothing. |
@@ -166,6 +167,9 @@ The method has four parts.
   Its description tells Claude when to load it, and the main session does not have to walk it.
 - The [lessons skill](../skills/lessons/SKILL.md) tells an agent when to look up a recorded rule and when to record one.
   So the agent pulls lessons, and the kit does not push them.
+- The [ready skill](../skills/ready/SKILL.md) builds the check that the gates run.
+  It gives a project one command an agent runs alone, and it judges what that command is worth.
+  `record finish` refuses a branch with no `verifyCommand`, and this skill is how a project gets one.
 - The [finish skill](../skills/finish/SKILL.md) runs gates 6 and 7 as commands.
   The steps are the decisions, the retro, the metrics line, the commit of the records, the merge and the report.
 - The [templates](../templates/README.md) hold an orchestrator role card and the shape of a role card.
