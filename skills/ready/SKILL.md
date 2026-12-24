@@ -1,6 +1,6 @@
 ---
 name: ready
-description: Give a project one command that an agent runs alone to check its own work, and judge what that command is worth. Run agent-steddy ready audit to see the gate, what it runs, whether the guide names it, and the tier 1 verdict. Use it when a project starts, when record finish refuses a branch because the project has no verifyCommand, when someone asks to add tests or CI, and before you trust a green run.
+description: Give a project one command that an agent runs alone to check its own work, and judge what that command is worth. Run agent-steddy ready audit to see the gate, what it runs, whether the guide names it, whether any test touches a real database, and the tier 1 verdict. Use it when a project starts, when record finish refuses a branch because the project has no verifyCommand, when someone asks to add tests or CI, and before you trust a green run.
 ---
 
 # Ready
@@ -11,18 +11,40 @@ This page is how a project gets that command, and how you judge what it is worth
 A green run is worth only what the check behind it is worth.
 The quality of that check decides how much work a person can hand to an agent.
 
-## The three tiers
+## The four tiers
 
 Stop at the first tier that fits the project. Do not build a higher tier without a named risk.
 
 | Tier | What it adds | Build it when |
 | --- | --- | --- |
 | 1. The gate | one command: format, lint, types, test. Named in the project guide | always, no exception |
-| 2. E2E | a browser suite, seeded data, the app starts itself | the project has a user journey that must not break |
-| 3. Heavy | property-based tests, mutation testing, and TLA+ | the code handles money, permissions, dates, or shared state |
+| 2. Integration | a real database or a real service, with the schema the code expects | the app writes to a database, or calls a service it does not own |
+| 3. E2E | a browser suite, seeded data, the app starts itself | the project has a user journey that must not break |
+| 4. Heavy | property-based tests, mutation testing, and TLA+ | the code handles money, permissions, dates, or shared state |
 
 Tier 1 is cheap and pays at once.
-Tier 3 is costly, so it needs a named risk, not a wish.
+Tier 4 is costly, so it needs a named risk, not a wish.
+
+### Tier 2 is not optional for an app that writes to a database
+
+A mocked database answers whatever the test tells it to answer. It proves nothing about the real one.
+Count the test files that mock the database and the ones that touch a real one. A ratio near zero is the largest hole in most projects.
+
+Four kinds of fault only a real database finds:
+
+- A query that is not valid SQL, or a column the migration never created.
+- A constraint that the schema file declares and the database does not have.
+- A transaction, a row lock or a guarded write that does not do what the code assumes.
+- A date written in one timezone and read in another.
+
+The third one is the reason to build this tier even when the first two look covered.
+Measured on a payment service. Removing the row lock from one update made two concurrent payments read the same old expiry. The customer paid for 60 days and received 30.
+The unit suite stayed green, 1202 passed. The integration test said `expected 2026-03-01, received 2026-01-30`.
+
+Build it on a throwaway database, not on a developer's own.
+A copy-on-write branch of a hosted Postgres, or an in-process Postgres, costs seconds to create.
+Push the schema onto it in a global setup, and truncate every table between tests.
+Keep the integration suite out of the gate: it needs the network, so the gate would stop being hermetic. Give it its own command and run it in CI.
 
 ## 1. Audit first. Change nothing yet
 
@@ -31,7 +53,7 @@ agent-steddy ready audit [<path> ...]
 ```
 
 It prints the gate command and the steps that command runs.
-It also prints the test counts and the tier 1 verdict. It says whether the guide names the command, whether the e2e suite starts the app itself, and whether the lint config switches a category off.
+It also prints the test counts and the tier 1 verdict. It says whether the guide names the command, whether the e2e suite starts the app itself, and whether the lint config switches a category off. It also counts the test files that mock the database against the ones that touch a real one.
 
 Do not trust it alone.
 Open `package.json`, the `Makefile` or `pyproject.toml` and confirm what you are about to change.
@@ -80,8 +102,9 @@ Rank by this order, unless the project says otherwise.
 2. Add the missing gate, or add the step the gate skips.
 3. Add CI that runs the same gate command, where the agent cannot reach it.
 4. Give the test suite a fixed environment, so it needs no `.env`.
-5. Add a property-based test where the code computes money.
-6. Add mutation testing on the money code, with the score as a ratchet.
+5. Add integration tests on a throwaway database, where the app writes money.
+6. Add a property-based test where the code computes money.
+7. Add mutation testing on the money code, with the score as a ratchet.
 7. Make the e2e suite start the app itself.
 
 Do not propose a permission rule that denies edits to the test folders.
@@ -134,6 +157,22 @@ Two things it does not cover. Say so instead of promising safety.
 
 - It only guards the files named in the mutate list.
 - It does not catch code special-cased to return the expected value.
+
+### A low score usually means the test ignores the query arguments
+
+Read the surviving mutants before you write anything. Most of them fall into three groups.
+
+| The mutant | What it means | What to do |
+| --- | --- | --- |
+| an emptied `where`, `include` or `select` | a mocked database answers the same whatever you ask it | assert the arguments the code passes, not only what it returns |
+| no test ran at all | nothing calls that function | write the first test for it |
+| a changed string in a log line | nobody reads the log text | leave it, and say why |
+
+Asserting the arguments is the cheapest fix and it finds real faults.
+Measured on one project: a membership module went from 45.28 to 80.19 and a payment module from 76.32 to 86.60.
+The same work found a test of a checkout link that checked only the returned URL. It never checked the amount or the address the buyer comes back to.
+
+Report the score per file, not only the total. A total of 75 can hide one file at 45.
 
 ### The wording of a rule in the project guide
 

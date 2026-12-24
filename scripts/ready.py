@@ -28,6 +28,13 @@ MUTATION_LIB = re.compile(r"@stryker-mutator/core|\bmutmut\b|\bcosmic-ray\b|pite
 # A lint step says nothing when the config switches its categories off.
 LINT_CONFIG = ("\\.oxlintrc\\.json", "biome\\.jsonc?", "eslint\\.config\\.[cm]?[jt]s", "\\.eslintrc(\\.[\\w]+)?")
 LINT_OFF = re.compile(r'"(correctness|suspicious|complexity|recommended)"\s*:\s*"(off|none)"')
+# A test that mocks the database proves nothing about the real one.
+MOCK_DB = re.compile(r"""(vi|jest)\.mock\(\s*['"][^'"]*(prisma|drizzle|db|database|pg|mongoose)"""
+                     r"""|monkeypatch\.setattr\([^)]*(session|engine|db)""", re.I)
+# A test that talks to a real database, or the config that points it at one.
+REAL_DB = re.compile(r"TEST_DATABASE_URL|TESTCONTAINERS|PGlite|pg_tmp|dj_database_url"
+                     r"|prisma (db push|migrate deploy)", re.I)
+INTEGRATION_PATH = re.compile(r"(^|/)(integration|it)(/|_)|\.integration\.")
 # Vitest and Jest read the developer's .env, so a fixed test environment is what makes the suite portable.
 TEST_CONFIG = re.compile(r"(vitest|jest)\.config\.[cm]?[jt]s$|^jest\.config\.[cm]?[jt]s$")
 TEST_ENV = re.compile(r"\benv\s*:\s*\{|setupFiles")
@@ -158,6 +165,21 @@ def scan(root):
     test_cfgs = [f for f in tracked if TEST_CONFIG.search(f)]
     fixed_env = any(TEST_ENV.search(strip_comments(_read(os.path.join(root, f)))) for f in test_cfgs)
 
+    # Tier 2: how many test files mock the database, and how many touch a real one.
+    ci_files = [f for f in tracked if f.startswith(".github/workflows/") or f == ".gitlab-ci.yml"]
+    test_files = [f for f in tracked if TEST_FILE.search(f)]
+    mocked_db = real_db = 0
+    for f in test_files:
+        text = _read(os.path.join(root, f))
+        if MOCK_DB.search(text):
+            mocked_db += 1
+        if REAL_DB.search(text) or INTEGRATION_PATH.search(f):
+            real_db += 1
+    # The config or the CI job that points a suite at a real database counts too.
+    for f in test_cfgs + ci_files:
+        if REAL_DB.search(_read(os.path.join(root, f))):
+            real_db = max(real_db, 1)
+
     return dict(
         root=root, name=os.path.basename(root), stack=stack_of(top), files=len(tracked),
         gate=cmd, parts=parts,
@@ -168,6 +190,7 @@ def scan(root):
         mutation=bool(MUTATION_LIB.search(deps)),
         lint_off=lint_off, has_env=any(f == ".env.example" or f.startswith(".env") for f in top),
         fixed_env=fixed_env, test_cfgs=len(test_cfgs),
+        mocked_db=mocked_db, real_db=real_db,
         ci=[f for f in tracked if f.startswith(".github/workflows/") or f == ".gitlab-ci.yml"],
     )
 
@@ -200,6 +223,9 @@ def report(r):
               if r["gate"] else ""),
            f"   in guide   : {y(r['documented'])}",
            f"   tests      : {r['tests']} files",
+           f"   database   : {r['real_db']} test file touches a real one, {r['mocked_db']} mock it"
+           + ("   <- tier 2 gap: nothing proves the queries run"
+              if r["mocked_db"] and not r["real_db"] else ""),
            f"   e2e        : {r['e2e']} config, hermetic={y(r['hermetic'])}, seed={y(r['seed'])}",
            f"   property   : {y(r['prop'])}",
            f"   mutation   : {y(r['mutation'])}",

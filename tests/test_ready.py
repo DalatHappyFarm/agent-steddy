@@ -72,6 +72,31 @@ class Audit(unittest.TestCase):
             self.assertTrue(any("run the suite with the variables blank" in line
                                 for line in ready.report(r)))
 
+    def test_a_suite_that_only_mocks_the_database_is_named_a_tier_2_gap(self):
+        with tempfile.TemporaryDirectory() as d:
+            _git_project(d, {
+                "package.json": GATE,
+                "CLAUDE.md": "Run `pnpm verify`.\n",
+                "src/__tests__/order.test.ts": "vi.mock('@/lib/prisma', () => ({}))\n",
+            })
+            r = ready.scan(d)
+            self.assertEqual((r["mocked_db"], r["real_db"]), (1, 0))
+            self.assertTrue(any("tier 2 gap" in line for line in ready.report(r)))
+            # Tier 2 is a report, never a tier 1 failure.
+            self.assertEqual(ready.tier1_gaps(r), [])
+
+    def test_a_test_against_a_real_database_clears_the_tier_2_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            _git_project(d, {
+                "package.json": GATE,
+                "CLAUDE.md": "Run `pnpm verify`.\n",
+                "src/__tests__/order.test.ts": "vi.mock('@/lib/prisma', () => ({}))\n",
+                "src/__tests__/integration/order.test.ts": "const url = process.env.TEST_DATABASE_URL\n",
+            })
+            r = ready.scan(d)
+            self.assertEqual((r["mocked_db"], r["real_db"]), (1, 1))
+            self.assertFalse(any("tier 2 gap" in line for line in ready.report(r)))
+
     def test_a_missing_gate_is_the_first_gap(self):
         with tempfile.TemporaryDirectory() as d:
             _git_project(d, {"package.json": json.dumps({"scripts": {"dev": "next dev"}})})
